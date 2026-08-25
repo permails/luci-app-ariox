@@ -40,11 +40,9 @@ CBIAria2Status = form.DummyValue.extend({
 				var isRunning = serviceData && serviceData.running;
 				var dirExists = dirStat && dirStat.type === 'directory';
 
-				var isZh = (_('Settings') !== 'Settings');
-
-				var statusText = isRunning ? (isZh ? 'Ariox 服务正在运行。' : _('The Ariox service is running.')) : (isZh ? 'Ariox 服务未运行。' : _('The Ariox service is not running.'));
+				var statusText = isRunning ? _('The Ariox service is running.') : _('The Ariox service is not running.');
 				if (!isRunning && !dirExists) {
-					statusText += ' ' + (isZh ? '错误：下载目录不存在或未挂载！' : _('Error: Download directory does not exist or is not mounted!'));
+					statusText += ' ' + _('Error: Download directory does not exist or is not mounted!');
 				}
 
 				var statusEl = E('div', { 'style': 'margin-bottom: 10px;' }, 
@@ -64,7 +62,7 @@ CBIAria2Status = form.DummyValue.extend({
 					if (!isRunning) {
 						btnOpts.disabled = true;
 					}
-					btns.push(E('button', btnOpts, isZh ? 'Ariox 管理面板' : _('Management Page')));
+					btns.push(E('button', btnOpts, _('Ariox Management Page')));
 				}
 				var btnEl = btns.length > 0 ? E('div', btns) : null;
 
@@ -105,7 +103,15 @@ CBIRpcUrl = form.DummyValue.extend({
 				'style': 'margin-left:5px;',
 				'click': function(ev) {
 					inputEl.select();
-					document.execCommand('copy');
+					if (navigator.clipboard && navigator.clipboard.writeText) {
+						navigator.clipboard.writeText(inputEl.value).then(function() {
+							ui.addNotification(null, E('p', _('JSON-RPC URL copied to clipboard.')), 'info');
+						}).catch(function() {
+							document.execCommand('copy');
+						});
+					} else {
+						document.execCommand('copy');
+					}
 				}
 			}, _('Copy'))
 		]);
@@ -128,16 +134,6 @@ var CBIAria2Log = form.DummyValue.extend({
 			
 			Promise.resolve(logBox.load()).then(function(loglines) {
 				var node = logBox.render(loglines);
-				
-				var isZh = (_('Settings') !== 'Settings');
-				if (isZh) {
-					var h2 = node.querySelector('h2');
-					if (h2) h2.textContent = 'Aria2 日志';
-					
-					var descr = node.querySelector('.cbi-section-descr');
-					if (descr) descr.textContent = '系统日志输出，已预先过滤相关信息：aria2';
-				}
-				
 				dom.content(container, node);
 				
 				var style = E('style', {},
@@ -146,15 +142,13 @@ var CBIAria2Log = form.DummyValue.extend({
 				);
 				dom.append(container, style);
 			}).catch(function(err) {
-				dom.content(container, E('p', {}, _('Unable to load log data: ' + err.message)));
+				dom.content(container, E('p', {}, _('Unable to load log data: %s').format(err.message)));
 			});
 		});
 
 		return E('div', { 'class': 'aria2-log-container', 'style': 'width: 100%;' }, container);
 	}
 });
-
-
 
 function getToken(section_id) {
 	var len = 32, randomStr = '';
@@ -235,7 +229,6 @@ function showRPCURL(section_id, useWS, inputEl) {
 
 return view.extend({
 	load: function() {
-		var isZh = (_('Settings') !== 'Settings');
 		return Promise.all([
 			fs.exec_direct('/usr/bin/aria2c', [ '-v' ]),
 			fs.exec_direct('/bin/df', [ '-k' ])
@@ -273,13 +266,13 @@ return view.extend({
 					if (availableKb > 5242880 && mountPoint === '/') {
 						info.mounts.push({
 							path: '/root',
-							desc: '/root (' + (isZh ? '内置存储，可用：' : _('Internal Storage, Free: ')) + Math.floor(availableKb/1048576) + ' GB)'
+							desc: _('/root (Internal Storage, Free: %d GB)').format(Math.floor(availableKb / 1048576))
 						});
 					} else if (mountPoint.indexOf('/mnt') === 0 || mountPoint.indexOf('/media') === 0) {
 						var gb = (availableKb / 1048576).toFixed(1);
 						info.mounts.push({
 							path: mountPoint,
-							desc: mountPoint + ' (' + (isZh ? '可用：' : _('Free: ')) + gb + ' GB)'
+							desc: _('%s (Free: %s GB)').format(mountPoint, gb)
 						});
 					}
 				}
@@ -291,12 +284,11 @@ return view.extend({
 
 	render: function(aria2) {
 		let m, s, o;
-		var isZh = (_('Settings') !== 'Settings');
 
 		m = new form.Map('aria2', _('Ariox Downloader'), _('Ariox is a lightweight, powerful offline download tool configuration center. It is a luci management page based on Aria2.'));
 
 		s = m.section(form.TypedSection);
-		s.title = isZh ? 'Ariox服务状态' : _('Ariox Service Status');
+		s.title = _('Ariox Service Status');
 		s.anonymous = true;
 		s.cfgsections = function() { return [ 'status' ] };
 
@@ -321,7 +313,7 @@ return view.extend({
 			_('<span style="color:red; font-weight:bold;">[WARNING] Please make sure to mount and use an external storage device (such as USB drive or HDD). Do not download directly to the system space, otherwise it will easily exhaust the flash memory life and brick the device! Format example: /mnt/sda1.</span>'));
 		o.rmempty = false;
 		if (aria2.mounts.length === 0) {
-			o.value('', isZh ? '-- 未检测到外接硬盘 --' : _('-- No external drives detected --'));
+			o.value('', _('-- No external drives detected --'));
 		} else {
 			for (var i = 0; i < aria2.mounts.length; i++) {
 				o.value(aria2.mounts[i].path, aria2.mounts[i].desc);
@@ -358,14 +350,14 @@ return view.extend({
 		s.tab('rpc', _('RPC Options'))
 
 		o = s.taboption('rpc', form.ListValue, 'pause', _('Pause'), _('Pause download after added.'));
-		o.value('true', isZh ? '是' : _('True'));
-		o.value('false', isZh ? '否' : _('False'));
+		o.value('true', _('True'));
+		o.value('false', _('False'));
 		o.default = 'false';
 
 		o = s.taboption('rpc', form.ListValue, 'pause_metadata', _('Pause metadata'),
 			_('Pause downloads created as a result of metadata download.'));
-		o.value('true', isZh ? '是' : _('True'));
-		o.value('false', isZh ? '否' : _('False'));
+		o.value('true', _('True'));
+		o.value('false', _('False'));
 		o.default = 'false';
 
 		o = s.taboption('rpc', form.Value, 'rpc_listen_port', _('RPC port'));
@@ -397,8 +389,8 @@ return view.extend({
 			o = s.taboption('rpc', form.ListValue, 'rpc_secure', _('RPC secure'),
 				_('RPC transport will be encrypted by SSL/TLS. The RPC clients must use https'
 				+ ' scheme to access the server. For WebSocket client, use wss scheme.'));
-			o.value('true', isZh ? '是' : _('True'));
-			o.value('false', isZh ? '否' : _('False'));
+			o.value('true', _('True'));
+			o.value('false', _('False'));
 			o.default = 'false';
 			o.rmempty = false;
 
@@ -443,8 +435,8 @@ return view.extend({
 		if (aria2.https) {
 			o = s.taboption('http', form.ListValue, 'check_certificate', _('Check certificate'),
 				_('Verify the peer using certificates specified in "CA certificate" option.'));
-			o.value('true', isZh ? '是' : _('True'));
-			o.value('false', isZh ? '否' : _('False'));
+			o.value('true', _('True'));
+			o.value('false', _('False'));
 			o.default = 'true';
 			o.rmempty = false;
 
@@ -470,8 +462,8 @@ return view.extend({
 				_('Send <code>Accept: deflate, gzip</code> request header and inflate response'
 				+ ' if remote server responds with <code>Content-Encoding: gzip</code> or'
 				+ ' <code>Content-Encoding: deflate</code>.'));
-			o.value('true', isZh ? '是' : _('True'));
-			o.value('false', isZh ? '否' : _('False'));
+			o.value('true', _('True'));
+			o.value('false', _('False'));
 			o.default = 'false';
 		}
 
@@ -479,8 +471,8 @@ return view.extend({
 			_('Send <code>Cache-Control: no-cache</code> and <code>Pragma: no-cache</code>'
 			+ ' header to avoid cached content. If disabled, these headers are not sent and you'
 			+ ' can add Cache-Control header with a directive you like using "Header" option.'));
-		o.value('true', isZh ? '是' : _('True'));
-		o.value('false', isZh ? '否' : _('False'));
+		o.value('true', _('True'));
+		o.value('false', _('False'));
 		o.default = 'false';
 
 		o = s.taboption('http', form.DynamicList, 'header', _('Header'),
@@ -539,8 +531,8 @@ return view.extend({
 					_('Enable IPv4 DHT functionality. It also enables UDP tracker support.'),
 					_('This option will be ignored if a private flag is set in a torrent.')
 				));
-			o.value('true', isZh ? '是' : _('True'));
-			o.value('false', isZh ? '否' : _('False'));
+			o.value('true', _('True'));
+			o.value('false', _('False'));
 			o.default = 'true';
 			o.rmempty = false;
 
@@ -549,8 +541,8 @@ return view.extend({
 					_('Enable IPv6 DHT functionality.'),
 					_('This option will be ignored if a private flag is set in a torrent.')
 				));
-			o.value('true', isZh ? '是' : _('True'));
-			o.value('false', isZh ? '否' : _('False'));
+			o.value('true', _('True'));
+			o.value('false', _('False'));
 			o.default = 'false';
 
 			o = s.taboption('bt', form.ListValue, 'bt_enable_lpd', _('<abbr title="Local Peer Discovery">LPD</abbr> enabled'),
@@ -558,8 +550,8 @@ return view.extend({
 					_('Enable Local Peer Discovery.'),
 					_('This option will be ignored if a private flag is set in a torrent.')
 				));
-			o.value('true', isZh ? '是' : _('True'));
-			o.value('false', isZh ? '否' : _('False'));
+			o.value('true', _('True'));
+			o.value('false', _('False'));
 			o.default = 'false';
 
 			o = s.taboption('bt', form.ListValue, 'enable_peer_exchange', _('Enable peer exchange'),
@@ -567,29 +559,29 @@ return view.extend({
 					_('Enable Peer Exchange extension.'),
 					_('This option will be ignored if a private flag is set in a torrent.')
 				));
-			o.value('true', isZh ? '是' : _('True'));
-			o.value('false', isZh ? '否' : _('False'));
+			o.value('true', _('True'));
+			o.value('false', _('False'));
 			o.default = 'true';
 			o.rmempty = false;
 
 			o = s.taboption('bt', form.ListValue, 'bt_save_metadata', _('Save metadata'),
 				_('Save meta data as ".torrent" file. This option has effect only when BitTorrent'
 				+ ' Magnet URI is used. The file name is hex encoded info hash with suffix ".torrent".'));
-			o.value('true', isZh ? '是' : _('True'));
-			o.value('false', isZh ? '否' : _('False'));
+			o.value('true', _('True'));
+			o.value('false', _('False'));
 			o.default = 'false';
 
 			o = s.taboption('bt', form.ListValue, 'bt_remove_unselected_file', _('Remove unselected file'),
 				_('Removes the unselected files when download is completed in BitTorrent. Please'
 				+ ' use this option with care because it will actually remove files from your disk.'));
-			o.value('true', isZh ? '是' : _('True'));
-			o.value('false', isZh ? '否' : _('False'));
+			o.value('true', _('True'));
+			o.value('false', _('False'));
 			o.default = 'false';
 
 			o = s.taboption('bt', form.ListValue, 'bt_seed_unverified', _('Seed unverified'),
 				_('Seed previously downloaded files without verifying piece hashes.'));
-			o.value('true', isZh ? '是' : _('True'));
-			o.value('false', isZh ? '否' : _('False'));
+			o.value('true', _('True'));
+			o.value('false', _('False'));
 			o.default = 'false';
 
 			o = s.taboption('bt', form.Value, 'listen_port', _('BitTorrent listen port'),
@@ -606,8 +598,8 @@ return view.extend({
 			o.placeholder = '6881-6999';
 
 			o = s.taboption('bt', form.ListValue, 'follow_torrent', _('Follow torrent'));
-			o.value('true', isZh ? '是' : _('True'));
-			o.value('false', isZh ? '否' : _('False'));
+			o.value('true', _('True'));
+			o.value('false', _('False'));
 			o.value('mem', _('Keep in memory'));
 
 			o = s.taboption('bt', form.Value, 'max_overall_upload_limit', _('Max overall upload limit'),
@@ -672,17 +664,17 @@ return view.extend({
 			o.datatype = 'ufloat';
 
 			o = s.taboption('bt', form.Value, 'bt_tracker', _('BT tracker'),
-			_('A list of BitTorrent trackers.'));
-		o.placeholder = 'http://192.168.1.1:2710/announce,udp://192.168.1.1:2710/announce';
-	}
+				_('A list of BitTorrent trackers.'));
+			o.placeholder = 'http://192.168.1.1:2710/announce,udp://192.168.1.1:2710/announce';
+		}
 
-	s.tab('advance', _('Advanced Options'));
+		s.tab('advance', _('Advanced Options'));
 
 		o = s.taboption('advance', form.ListValue, 'disable_ipv6', _('IPv6 disabled'),
 			_('Disable IPv6. This is useful if you have to use broken DNS and want to avoid terribly'
 			+ ' slow AAAA record lookup.'));
-		o.value('true', isZh ? '是' : _('True'));
-		o.value('false', isZh ? '否' : _('False'));
+		o.value('true', _('True'));
+		o.value('false', _('False'));
 		o.default = 'false';
 
 		o = s.taboption('advance', form.Value, 'auto_save_interval', _('Auto save interval'),
@@ -721,8 +713,8 @@ return view.extend({
 			_('Save download to session file even if the download is completed or removed.'
 			+ ' This option also saves control file in that situations. This may be useful to save'
 			+ ' BitTorrent seeding which is recognized as completed state.'));
-		o.value('true', isZh ? '是' : _('True'));
-		o.value('false', isZh ? '否' : _('False'));
+		o.value('true', _('True'));
+		o.value('false', _('False'));
 		o.default = 'false';
 
 		o = s.taboption('advance', form.Value, 'max_overall_download_limit', _('Max overall download limit'),

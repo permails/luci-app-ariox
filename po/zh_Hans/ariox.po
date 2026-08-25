@@ -833,30 +833,17 @@ msgstr "创建稀疏文件"
 msgid "Click to enter download page"
 msgstr "点击进入下载页面"
 
+msgid "Ariox"
+msgstr "Ariox 下载器"
 
 msgid "Ariox Downloader"
-msgstr "Ariox下载器"
+msgstr "Ariox 下载器"
 
 msgid "Ariox is a lightweight, powerful offline download tool configuration center. It is a luci management page based on Aria2."
-msgstr "Ariox 是一个轻量级、功能强大的离线下载工具配置中心。它是基于Aria2的一款luci管理页面。"
+msgstr "Ariox 是一款轻量、强大的离线下载工具配置中心。它是基于 Aria2 的 LuCI 管理页面。"
 
-msgid "<span style=\"color:red; font-weight:bold;\">[WARNING] Please make sure to mount and use an external storage device (such as USB drive or HDD). Do not download directly to the system space, otherwise it will easily exhaust the flash memory life and brick the device! Format example: /mnt/sda1.</span>"
-msgstr "<span style=\"color:red; font-weight:bold;\">【强烈警告】请务必挂载并使用额外的存储设备（如U盘、硬盘），切勿直接下载至系统空间，否则极易导致设备耗尽闪存寿命并变砖！格式示例：/mnt/sda1。</span>"
-
-msgid "Settings"
-msgstr "配置"
-
-msgid "The Ariox service is running."
-msgstr "Ariox服务正在运行"
-
-msgid "The Ariox service is not running."
-msgstr "Ariox服务未运行"
-
-msgid "Download Management Page"
-msgstr "下载管理页面"
-
-msgid "Log"
-msgstr "日志"
+msgid "Ariox Service Status"
+msgstr "Ariox 服务状态"
 
 msgid "The Ariox service is running."
 msgstr "Ariox 服务正在运行。"
@@ -867,29 +854,32 @@ msgstr "Ariox 服务未运行。"
 msgid "Error: Download directory does not exist or is not mounted!"
 msgstr "错误：下载目录不存在或未挂载！"
 
-msgid "Management Page"
+msgid "Ariox Management Page"
 msgstr "Ariox 管理面板"
 
-msgid "Internal Storage, Free: "
-msgstr "内置存储，可用："
+msgid "Download Management Page"
+msgstr "下载管理页面"
 
-msgid "Free: "
-msgstr "可用："
+msgid "<span style=\"color:red; font-weight:bold;\">[WARNING] Please make sure to mount and use an external storage device (such as USB drive or HDD). Do not download directly to the system space, otherwise it will easily exhaust the flash memory life and brick the device! Format example: /mnt/sda1.</span>"
+msgstr "<span style=\"color:red; font-weight:bold;\">【强烈警告】请务必挂载并使用额外的存储设备（如U盘、硬盘），切勿直接下载至系统空间，否则极易导致设备耗尽闪存寿命并变砖！格式示例：/mnt/sda1。</span>"
 
 msgid "-- No external drives detected --"
 msgstr "-- 未检测到外接硬盘 --"
 
-msgid "Ariox"
-msgstr "Ariox下载器"
+msgid "/root (Internal Storage, Free: %d GB)"
+msgstr "/root (内置存储，可用：%d GB)"
 
-msgid "Ariox Downloader"
-msgstr "Ariox 下载器"
+msgid "%s (Free: %s GB)"
+msgstr "%s (可用：%s GB)"
 
-msgid "Ariox is a lightweight, powerful offline download tool configuration center. It is a luci management page based on Aria2."
-msgstr "Ariox 是一款轻量、强大的离线下载工具配置中心。它是基于 Aria2 的 LuCI 管理页面。"
+msgid "JSON-RPC URL copied to clipboard."
+msgstr "JSON-RPC URL 已复制到剪贴板。"
 
 msgid "Aria2 Log"
 msgstr "Aria2 日志"
+
+msgid "Unable to load log data: %s"
+msgstr "无法加载日志数据：%s"
 
 msgid "The syslog output, pre-filtered for messages related to: aria2"
 msgstr "系统日志输出，已预先过滤相关信息：aria2"

@@ -773,14 +773,53 @@ msgstr ""
 msgid "trunc"
 msgstr ""
 
+msgid "Ariox"
+msgstr ""
+
 msgid "Ariox Downloader"
 msgstr ""
 
 msgid "Ariox is a lightweight, powerful offline download tool configuration center. It is a luci management page based on Aria2."
 msgstr ""
 
+msgid "Ariox Service Status"
+msgstr ""
+
+msgid "The Ariox service is running."
+msgstr ""
+
+msgid "The Ariox service is not running."
+msgstr ""
+
+msgid "Error: Download directory does not exist or is not mounted!"
+msgstr ""
+
+msgid "Ariox Management Page"
+msgstr ""
+
+msgid "Download Management Page"
+msgstr ""
+
 msgid "<span style=\"color:red; font-weight:bold;\">[WARNING] Please make sure to mount and use an external storage device (such as USB drive or HDD). Do not download directly to the system space, otherwise it will easily exhaust the flash memory life and brick the device! Format example: /mnt/sda1.</span>"
 msgstr ""
 
-msgid "Settings"
+msgid "-- No external drives detected --"
+msgstr ""
+
+msgid "/root (Internal Storage, Free: %d GB)"
+msgstr ""
+
+msgid "%s (Free: %s GB)"
+msgstr ""
+
+msgid "JSON-RPC URL copied to clipboard."
+msgstr ""
+
+msgid "Aria2 Log"
+msgstr ""
+
+msgid "Unable to load log data: %s"
+msgstr ""
+
+msgid "The syslog output, pre-filtered for messages related to: aria2"
 msgstr ""
