@@ -1,0 +1,23 @@
+#!/bin/sh
+#
+# Copyright (C) 2026 permails <logo@permails.com>
+#
+# This is free software, licensed under the MIT License.
+#
+
+printf "Content-Type: application/json; charset=UTF-8\r\n"
+printf "Access-Control-Allow-Origin: *\r\n\r\n"
+
+if [ "$REQUEST_METHOD" = "POST" ]; then
+    if command -v curl >/dev/null 2>&1; then
+        curl -s -X POST http://127.0.0.1:6800/jsonrpc --data-binary @-
+    elif command -v uclient-fetch >/dev/null 2>&1; then
+        uclient-fetch -q -O - --post-data="$(cat)" http://127.0.0.1:6800/jsonrpc
+    elif command -v wget >/dev/null 2>&1; then
+        wget -q -O - --post-data="$(cat)" http://127.0.0.1:6800/jsonrpc
+    else
+        echo '{"error":"no http client available"}'
+    fi
+else
+    echo '{"error":"POST method required"}'
+fi

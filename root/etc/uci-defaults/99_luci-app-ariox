@@ -166,14 +166,22 @@ fi
 uci commit aria2
 
 # ==============================================================================
-# 3. Configure web server virtual host for 6880 port and /jsonrpc reverse proxy
+# 3. Configure web server virtual host for 6880 port (Nginx & uhttpd Dual Support)
 # ==============================================================================
+mkdir -p /www/ariox
+[ -d /www/cgi-bin ] && ln -sf /www/cgi-bin /www/ariox/cgi-bin
+
 if [ -d /etc/nginx ] || [ -x /usr/sbin/nginx ]; then
 	mkdir -p /etc/nginx/conf.d
 	cat << 'NGINX_EOF' > /etc/nginx/conf.d/ariox.conf
+#
+# Copyright (C) 2026 permails <logo@permails.com>
+#
+# This is free software, licensed under the MIT License.
+#
 server {
-    listen 6880;
-    listen [::]:6880;
+    listen 6880 default_server;
+    listen [::]:6880 default_server;
     server_name _;
 
     root /www/ariox;
@@ -195,6 +203,7 @@ server {
     }
 }
 NGINX_EOF
+	/etc/init.d/nginx reload >/dev/null 2>&1 || /etc/init.d/nginx restart >/dev/null 2>&1
 else
 	uci -q get uhttpd.ariox >/dev/null || {
 		uci set uhttpd.ariox=uhttpd
@@ -204,6 +213,7 @@ else
 		uci set uhttpd.ariox.cgi_prefix="/cgi-bin"
 		uci set uhttpd.ariox.max_requests="3"
 		uci commit uhttpd
+		/etc/init.d/uhttpd restart >/dev/null 2>&1
 	}
 fi
 
