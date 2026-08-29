@@ -12,7 +12,7 @@ msgstr ""
 "Content-Transfer-Encoding: 8bit\n"
 
 msgid "Ariox Downloader"
-msgstr "Ariox 下載器"
+msgstr "網路下載器"
 
 msgid "Ariox is a high-speed download engine with an independent modern web management interface. All download, BitTorrent and bandwidth settings are managed directly inside the Web Console."
 msgstr "Ariox 是一款具備獨立現代化 Web 管理介面的高速下載引擎。所有下載、BT 做種及頻寬限速均可在 Web 控制台中直接管理與設定。"
