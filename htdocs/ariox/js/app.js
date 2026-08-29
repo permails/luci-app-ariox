@@ -52,23 +52,23 @@
       emptyFilesDesc: '任务下载完成后产生的文件将集中保存在此目录中。',
       secEngine: '基础引擎配置',
       lblDir: '默认下载目录',
-      hintDir: '下载文件的默认存储路径，建议挂载至 U盘/硬盘。',
+      hintDir: '存储路径由 OpenWrt 路由器后台统一管理（Web 控制台只读展示）。',
       lblMaxConcurrent: '最大并发下载数',
       hintMaxConcurrent: '同时运行的最大任务数上限 (默认 5)',
       lblMaxConn: '单服务器最大连接数',
       hintMaxConn: '对同一服务器建立的并发连接数 (推荐 4-16)',
       lblSplit: '单任务文件分片数',
       hintSplit: '分片数越大下载越快，但占用更多路由器连接资源',
-      lblDiskCache: '磁盘写入缓存',
-      hintDiskCache: '内存缓存大小，如 16M (16777216) 或 32M',
+      lblDiskCache: '磁盘写入缓存 (MB)',
+      hintDiskCache: '内存缓存大小，直接填写纯数字，单位为 MB (例: 填写 16 表示 16MB 缓存，填写 0 为禁用缓存)',
       lblFileAlloc: '文件预分配策略',
       lblMaxTries: '最大重试次数',
       hintMaxTries: '连接超时或出错时的自动重试次数 (0 为无限重试)',
       secSpeed: '全局带宽与速度限制',
-      lblMaxDlSpeed: '全局下载限速',
-      hintMaxDlSpeed: '字节/秒 (例: 1M=1048576, 500K=512000, 0 为不限速)',
-      lblMaxUlSpeed: '全局上传限速',
-      hintMaxUlSpeed: '字节/秒 (例: 500K=512000, 0 为不限速)',
+      lblMaxDlSpeed: '全局下载限速 (KB/s)',
+      hintMaxDlSpeed: '最大下载速度限制 (单位: KB/s，例: 填 5120 为 5MB/s，填 0 为不限速)',
+      lblMaxUlSpeed: '全局上传限速 (KB/s)',
+      hintMaxUlSpeed: '最大上传速度限制 (单位: KB/s，例: 填 1024 为 1MB/s，填 0 为不限速)',
       secBT: 'BitTorrent 协议与做种设置',
       lblDht: 'DHT 分布式网络',
       lblPex: 'PEX 节点交换',
@@ -116,7 +116,47 @@
       taskPaused: '已暂停',
       taskWaiting: '排队中',
       taskError: '失败',
-      savedSuccess: '✓ 已保存并应用'
+      savedSuccess: '✓ 已保存并应用',
+      toastResumeAll: '▶ 已恢复所有已暂停的任务',
+      toastTaskStart: '▶ 已开始下载任务',
+      toastTaskPause: '⏸ 已暂停任务',
+      toastTaskDel: '🗑 已删除任务',
+      toastResumeEmpty: '当前没有处于暂停状态的任务',
+      toastPauseAll: '⏸ 已暂停所有正在下载的任务',
+      toastPauseEmpty: '当前没有正在运行的下载任务',
+      toastPurgeAll: '🗑 已清空所有已完成和已停止的记录',
+      toastPurgeEmpty: '当前没有需要清理的已停止记录'
+,
+detailGid: '任务 GID',
+      detailStatus: '运行状态',
+      detailTotalSize: '文件大小',
+      detailProgress: '下载进度',
+      detailDownSpeed: '下载速度',
+      detailUpSpeed: '上传速度',
+      detailPiecesConns: '分块与连接',
+      detailEta: '剩余时间',
+      detailSaveDir: '存储目录',
+      detailFileList: '单文件列表',
+      detailFileName: '文件名',
+      detailSize: '大小',
+      detailPeersUris: '连接节点与网络源',
+      detailPiecesUnit: '块',
+      detailPieceLenUnit: '/块',
+      detailConnectionsUnit: '连接',
+      detailCompletedStatus: '已完成',
+      taskEtaPrefix: '剩余 ',
+      taskDownloadingText: '下载中',
+      delConfirmTitle: '删除任务',
+      delTerminateTitle: '终止并删除任务',
+      delConfirmBtn: '确认删除',
+      delTerminateBtn: '终止并删除',
+      delCancelBtn: '取消',
+      delIncompleteWarning: '该任务尚未完成，删除将同时清理磁盘上的未完成文件。',
+      delCompleteCheckbox: '同时删除已下载的本地文件',
+      btnLogout: '退出登录',
+      btnResumeAll: '全部开始',
+      btnPauseAll: '全部暂停',
+      btnPurgeAll: '清空记录',
     },
     'en': {
       langLabel: '中文',
@@ -163,16 +203,16 @@
       hintMaxConn: 'Max connections for a single server (4-16 recommended)',
       lblSplit: 'Task File Split',
       hintSplit: 'Number of pieces per download task',
-      lblDiskCache: 'Disk Cache Buffer',
-      hintDiskCache: 'Memory cache size, e.g. 16M or 32M',
+      lblDiskCache: 'Disk Cache Buffer (MB)',
+      hintDiskCache: 'Memory cache buffer size in MB (e.g. enter 16 for 16MB cache, 0 to disable)',
       lblFileAlloc: 'File Allocation Method',
       lblMaxTries: 'Max Retries',
       hintMaxTries: 'Number of retries upon connection failure (0 for infinite)',
       secSpeed: 'Global Bandwidth & Speed Limits',
-      lblMaxDlSpeed: 'Max Overall Download Limit',
-      hintMaxDlSpeed: 'Bytes/sec (0 for unlimited)',
-      lblMaxUlSpeed: 'Max Overall Upload Limit',
-      hintMaxUlSpeed: 'Bytes/sec (0 for unlimited)',
+      lblMaxDlSpeed: 'Max Overall Download Limit (KB/s)',
+      hintMaxDlSpeed: 'Max download speed in KB/s (e.g. 5120 for 5MB/s, 0 for unlimited)',
+      lblMaxUlSpeed: 'Max Overall Upload Limit (KB/s)',
+      hintMaxUlSpeed: 'Max upload speed in KB/s (e.g. 1024 for 1MB/s, 0 for unlimited)',
       secBT: 'BitTorrent & Seeding Settings',
       lblDht: 'DHT Distributed Network',
       lblPex: 'Peer Exchange (PEX)',
@@ -220,7 +260,37 @@
       taskPaused: 'Paused',
       taskWaiting: 'Waiting',
       taskError: 'Error',
-      savedSuccess: '✓ Saved & Applied'
+      savedSuccess: '✓ Saved & Applied',
+detailGid: 'Task GID',
+      detailStatus: 'Status',
+      detailTotalSize: 'Total Size',
+      detailProgress: 'Progress',
+      detailDownSpeed: 'Download Speed',
+      detailUpSpeed: 'Upload Speed',
+      detailPiecesConns: 'Pieces & Conns',
+      detailEta: 'Remaining Time',
+      detailSaveDir: 'Directory',
+      detailFileList: 'File List',
+      detailFileName: 'File Name',
+      detailSize: 'Size',
+      detailPeersUris: 'Peers & Sources',
+      detailPiecesUnit: 'pieces',
+      detailPieceLenUnit: '/piece',
+      detailConnectionsUnit: 'conns',
+      detailCompletedStatus: 'Completed',
+      taskEtaPrefix: 'ETA ',
+      taskDownloadingText: 'Downloading',
+      delConfirmTitle: 'Delete Task',
+      delTerminateTitle: 'Abort & Delete Task',
+      delConfirmBtn: 'Confirm Delete',
+      delTerminateBtn: 'Abort & Delete',
+      delCancelBtn: 'Cancel',
+      delIncompleteWarning: 'This task is incomplete. Deleting it will purge temporary partial files on disk.',
+      delCompleteCheckbox: 'Also delete downloaded files from disk',
+      btnLogout: 'Log Out',
+      btnResumeAll: 'Resume All',
+      btnPauseAll: 'Pause All',
+      btnPurgeAll: 'Clear Stopped',
     }
   };
 
@@ -295,6 +365,9 @@
     pollTimer: null,
     currentView: 'tasks',
     activeTab: 'engine',
+    expandedGids: {},
+    taskDetails: {},
+    pendingDelete: null,
     rawLogLines: [],
     currentFilePath: '/tmp/aria2/download',
     baseDownloadDir: '/tmp/aria2/download',
@@ -377,8 +450,6 @@
     btnSubmitMkdir: document.getElementById('btn-submit-mkdir'),
     settingsTabTitle: document.getElementById('settings-tab-title'),
     settingsPageSubtitle: document.getElementById('settings-page-subtitle'),
-    settingsDropdown: document.getElementById('settings-dropdown'),
-    toggleSettings: document.getElementById('toggle-settings'),
     btnSaveSettings: document.getElementById('btn-save-settings'),
     btnResetSettings: document.getElementById('btn-reset-settings'),
     saveStatus: document.getElementById('save-status'),
@@ -662,10 +733,6 @@
       }
     });
 
-    document.querySelectorAll('.nav-sub-link').forEach(function (sl) {
-      sl.classList.remove('active');
-    });
-
     renderTasks();
   }
 
@@ -690,10 +757,6 @@
       }
     });
 
-    document.querySelectorAll('.nav-sub-link').forEach(function (sl) {
-      sl.classList.remove('active');
-    });
-
     fetchFileList(path || state.currentFilePath);
   }
 
@@ -712,16 +775,10 @@
     el.viewSettings.style.display = 'flex';
 
     document.querySelectorAll('.sidebar .nav-link').forEach(function (l) {
-      l.classList.remove('active');
-    });
-
-    el.settingsDropdown.classList.add('open');
-
-    document.querySelectorAll('.nav-sub-link').forEach(function (sl) {
-      if (sl.getAttribute('data-tab') === state.activeTab) {
-        sl.classList.add('active');
+      if (l.getAttribute('data-nav') === 'settings' && l.getAttribute('data-tab') === state.activeTab) {
+        l.classList.add('active');
       } else {
-        sl.classList.remove('active');
+        l.classList.remove('active');
       }
     });
 
@@ -1078,21 +1135,31 @@
       });
   }
 
-  // --- Polling & Data Refresh ---
+  // --- Bulletproof Recursive Polling Engine (Never Dies) ---
+  function scheduleNextPoll(delayMs) {
+    if (state.pollTimer) {
+      clearTimeout(state.pollTimer);
+      state.pollTimer = null;
+    }
+    state.pollTimer = setTimeout(fetchData, typeof delayMs === 'number' ? delayMs : 3000);
+  }
+
   function startPolling() {
-    if (state.pollTimer) clearInterval(state.pollTimer);
+    stopPolling();
     fetchData();
-    state.pollTimer = setInterval(fetchData, 1500);
   }
 
   function stopPolling() {
     if (state.pollTimer) {
-      clearInterval(state.pollTimer);
+      clearTimeout(state.pollTimer);
       state.pollTimer = null;
     }
   }
 
   function fetchData() {
+    if (state.isFetching) return;
+    state.isFetching = true;
+
     Promise.all([
       rpc('getGlobalStat'),
       rpc('tellActive'),
@@ -1100,24 +1167,27 @@
       rpc('tellStopped', [0, 100])
     ])
     .then(function (results) {
-      var stats = results[0];
+      state.isFetching = false;
+      var stats = results[0] || {};
       var active = results[1] || [];
       var waiting = results[2] || [];
       var stopped = results[3] || [];
 
       // Update global speeds
-      el.globalDownSpeed.textContent = formatSpeed(stats.downloadSpeed);
-      el.globalUpSpeed.textContent = formatSpeed(stats.uploadSpeed);
+      if (el.globalDownSpeed) el.globalDownSpeed.textContent = formatSpeed(stats.downloadSpeed);
+      if (el.globalUpSpeed) el.globalUpSpeed.textContent = formatSpeed(stats.uploadSpeed);
 
       // Update counts
-      el.badgeAll.textContent = active.length + waiting.length + stopped.length;
-      el.badgeActive.textContent = active.length;
-      el.badgeWaiting.textContent = waiting.length;
-      el.badgeStopped.textContent = stopped.length;
+      if (el.badgeAll) el.badgeAll.textContent = active.length + waiting.length + stopped.length;
+      if (el.badgeActive) el.badgeActive.textContent = active.length;
+      if (el.badgeWaiting) el.badgeWaiting.textContent = waiting.length;
+      if (el.badgeStopped) el.badgeStopped.textContent = stopped.length;
 
       // Track task events in English [ARIOX-WEB]
       var currentGids = {};
       var allCurrent = active.concat(waiting).concat(stopped);
+
+
 
       allCurrent.forEach(function (t) {
         currentGids[t.gid] = true;
@@ -1156,11 +1226,196 @@
           fetchSyslog(true);
         }
       }
+
+      // Seamlessly keep recurring polling loop alive
+      scheduleNextPoll(3000);
     })
     .catch(function (err) {
+      state.isFetching = false;
       console.warn('Polling error:', err);
+      // Auto-recover on network blip
+      scheduleNextPoll(3000);
     });
   }
+
+  
+  // --- Global Ariox Handler (Rock-Solid Event Handling) ---
+  window.ariox = {
+    toggleDetail: function(gid) {
+      if (!gid) return;
+      var willExpand = !state.expandedGids[gid];
+      if (willExpand) {
+        state.expandedGids[gid] = true;
+      } else {
+        delete state.expandedGids[gid];
+      }
+
+      // 1. Instant zero-latency in-place DOM update
+      var card = document.querySelector('.task-item[data-gid="' + gid + '"]');
+      if (card) {
+        card.classList.toggle('is-expanded', willExpand);
+        var drawer = card.querySelector('.task-detail-drawer');
+        if (drawer) {
+          drawer.style.display = willExpand ? 'block' : 'none';
+        }
+      }
+
+      // 2. Fetch full detail in background if expanding
+      if (willExpand) {
+        rpc('tellStatus', [gid]).then(function(res) {
+          if (res && state.expandedGids[gid]) {
+            state.taskDetails[gid] = res;
+            renderTasks();
+          }
+        }).catch(function(){});
+      }
+    },
+    pause: function(gid) {
+      var dict = I18N[currentLang] || I18N['zh-CN'];
+      
+      
+      // Optimistic instant state update
+      var t = state.tasks.find(function(item){ return item.gid === gid; });
+      if (t) { t.status = 'paused'; t._status = 'waiting'; renderTasks(); }
+
+      rpc('forcePause', [gid]).catch(function(){ return rpc('pause', [gid]); }).then(function(){
+        writeBackendLog('[TASK-PAUSE] Paused GID: ' + gid);
+        scheduleNextPoll(300);
+        showToast(dict.toastTaskPause || '⏸ 已暂停任务', 'warning');
+      }).catch(function(e){
+        scheduleNextPoll(500);
+        showToast(e.message || 'Error', 'error');
+      });
+    },
+    unpause: function(gid) {
+      var dict = I18N[currentLang] || I18N['zh-CN'];
+      
+
+      // Optimistic instant state update
+      var t = state.tasks.find(function(item){ return item.gid === gid; });
+      if (t) { t.status = 'active'; t._status = 'active'; renderTasks(); }
+
+      rpc('unpause', [gid]).then(function(){
+        writeBackendLog('[TASK-RESUME] Resumed GID: ' + gid);
+        scheduleNextPoll(300);
+        showToast(dict.toastTaskStart || '▶ 已开始任务', 'success');
+      }).catch(function(e){
+        scheduleNextPoll(500);
+        showToast(e.message || 'Error', 'error');
+      });
+    },
+    remove: function(gid, status) {
+      var targetTask = state.tasks.find(function(t){ return t.gid === gid; });
+      if (!targetTask && state.taskDetails[gid]) {
+        targetTask = state.taskDetails[gid];
+      }
+      
+      var isComplete = targetTask && (targetTask.status === 'complete' || (+targetTask.completedLength >= +targetTask.totalLength && +targetTask.totalLength > 0));
+      var taskName = targetTask ? getTaskName(targetTask) : ('Task ' + gid);
+
+      state.pendingDelete = {
+        gid: gid,
+        status: status,
+        task: targetTask,
+        isComplete: isComplete
+      };
+
+      var modal = document.getElementById('modal-delete-task');
+      var nameBox = document.getElementById('del-task-name');
+      var scenComplete = document.getElementById('del-scenario-complete');
+      var scenIncomplete = document.getElementById('del-scenario-incomplete');
+      var chkFiles = document.getElementById('del-checkbox-files');
+      var btnConfirm = document.getElementById('btn-confirm-delete-task');
+      var modalTitle = document.getElementById('del-modal-title');
+
+      if (nameBox) nameBox.textContent = taskName;
+
+      var dict = I18N[currentLang] || I18N['zh-CN'];
+      if (isComplete) {
+        if (modalTitle) modalTitle.textContent = dict.delConfirmTitle || '删除任务';
+        if (scenComplete) scenComplete.style.display = 'block';
+        if (scenIncomplete) scenIncomplete.style.display = 'none';
+        if (chkFiles) chkFiles.checked = false;
+        if (btnConfirm) btnConfirm.textContent = dict.delConfirmBtn || '确认删除';
+      } else {
+        if (modalTitle) modalTitle.textContent = dict.delTerminateTitle || '终止并删除任务';
+        if (scenComplete) scenComplete.style.display = 'none';
+        if (scenIncomplete) scenIncomplete.style.display = 'block';
+        if (btnConfirm) btnConfirm.textContent = dict.delTerminateBtn || '终止并删除';
+      }
+
+      if (modal) modal.classList.add('show');
+    },
+    confirmDeleteExecution: function() {
+      if (!state.pendingDelete) return;
+      var delInfo = state.pendingDelete;
+      var gid = delInfo.gid;
+      var status = delInfo.status;
+      var isComplete = delInfo.isComplete;
+      var targetTask = delInfo.task;
+      var chkFiles = document.getElementById('del-checkbox-files');
+      var shouldDeleteFiles = (!isComplete) || (chkFiles && chkFiles.checked);
+
+      var modal = document.getElementById('modal-delete-task');
+      if (modal) modal.classList.remove('show');
+
+      // 1. Remove from Aria2 RPC
+      function executeAriaDel() {
+        if (status === 'stopped' || status === 'complete' || status === 'error') {
+          return rpc('removeDownloadResult', [gid]).catch(function(){ return rpc('forceRemove', [gid]); }).catch(function(){ return rpc('remove', [gid]); });
+        }
+        return rpc('forceRemove', [gid]).catch(function(){ return rpc('remove', [gid]); }).catch(function(){ return rpc('removeDownloadResult', [gid]); });
+      }
+
+      executeAriaDel().then(function () {
+        writeBackendLog('[TASK-REMOVE] Removed GID: ' + gid + (shouldDeleteFiles ? ' (Cleaned disk files)' : ''));
+        state.tasks = state.tasks.filter(function (t) { return t.gid !== gid; });
+        delete state.expandedGids[gid];
+        delete state.taskDetails[gid];
+        renderTasks();
+        fetchData();
+
+        // 2. Clean physical disk files and ghost .aria2 control files (2-pass guarantee)
+        if (shouldDeleteFiles && targetTask) {
+          var filesToDel = [];
+          if (targetTask.files && targetTask.files.length > 0) {
+            targetTask.files.forEach(function (f) {
+              if (f.path) {
+                filesToDel.push(f.path);
+                filesToDel.push(f.path + '.aria2');
+              }
+            });
+          }
+          if (filesToDel.length === 0 && targetTask.dir) {
+            var tName = getTaskName(targetTask);
+            if (tName) {
+              filesToDel.push(targetTask.dir + '/' + tName);
+              filesToDel.push(targetTask.dir + '/' + tName + '.aria2');
+            }
+          }
+
+          function doPurge() {
+            filesToDel.forEach(function (filePath) {
+              var fileCgiUrl = '/cgi-bin/ariox-file?action=delete&path=' + encodeURIComponent(filePath) + (state.token ? '&token=' + encodeURIComponent(state.token) : '');
+              fetch(fileCgiUrl, { credentials: 'same-origin' }).catch(function(){});
+            });
+          }
+
+          // Pass 1: Immediate purge
+          doPurge();
+          // Pass 2: Delayed purge after Aria2 releases locked control file descriptors
+          setTimeout(doPurge, 350);
+          setTimeout(doPurge, 1000);
+        }
+
+        showToast(shouldDeleteFiles ? '🗑 已删除任务并彻底清理磁盘文件' : '🗑 已从任务列表中移除', 'success');
+      }).catch(function (e) {
+        showToast(e.message || 'Delete error', 'error');
+      });
+
+      state.pendingDelete = null;
+    }
+  };
 
   // --- Render Task List ---
   function renderTasks() {
@@ -1190,127 +1445,154 @@
       var completed = +task.completedLength || 0;
       var speed = +task.downloadSpeed || 0;
       var percent = total > 0 ? ((completed / total) * 100).toFixed(1) : 0;
-      var isBT = !!task.bittorrent;
-      var isPaused = task.status === 'paused';
-      var isDone = task.status === 'complete';
-      var isError = task.status === 'error';
+            var isBT = !!task.bittorrent;
+      var rawStatus = (task.status || task._status || '').toLowerCase();
+      var isDone = rawStatus === 'complete' || (total > 0 && completed >= total);
+      var isPaused = rawStatus === 'paused';
+      var isError = rawStatus === 'error';
+      var isActive = rawStatus === 'active';
+      var isWaiting = rawStatus === 'waiting';
 
-      var statusText = '';
+      var uploadSpeed = +task.uploadSpeed || 0;
+      var etaText = '';
       var progressClass = '';
+
       if (isDone) {
-        statusText = '<span style="color:#059669;font-weight:600">' + dict.taskDone + '</span>';
+        etaText = '<span style="color:#059669;font-weight:600">' + dict.taskDone + '</span>';
         progressClass = 'completed';
         percent = 100;
       } else if (isPaused) {
-        statusText = '<span style="color:#64748b">' + dict.taskPaused + '</span>';
+        etaText = '<span style="color:#64748b">' + dict.taskPaused + '</span>';
         progressClass = 'paused';
       } else if (isError) {
-        statusText = '<span style="color:#ef4444">' + dict.taskError + ': ' + (task.errorMessage || '') + '</span>';
+        etaText = '<span style="color:#ef4444">' + dict.taskError + ': ' + (task.errorMessage || '') + '</span>';
         progressClass = 'paused';
-      } else if (task._status === 'active') {
-        statusText = '<span class="speed-hl">' + formatSpeed(speed) + '</span> · ' + formatETA(total, completed, speed);
+      } else if (isActive) {
+        etaText = (speed > 0 && total > completed) ? ((dict.taskEtaPrefix || '剩余 ') + formatETA(total, completed, speed)) : (dict.taskDownloadingText || '下载中');
+      } else if (isWaiting) {
+        etaText = dict.taskWaiting;
       } else {
-        statusText = dict.taskWaiting;
+        etaText = dict.taskWaiting;
       }
 
-      // Actions
+      var statsRightHtml = '<span class="rate-down">↓ ' + formatSpeed(speed) + '</span>' +
+        '<span class="stat-sep">·</span>' +
+        '<span class="rate-up">↑ ' + formatSpeed(uploadSpeed) + '</span>' +
+        '<span class="stat-sep">·</span>' +
+        '<span class="stat-eta">' + etaText + '</span>';
+
+      // 1. Can Start: When paused, stopped, or error
+      var canStart = !isDone && (isPaused || isError || rawStatus === 'stopped');
+      // 2. Can Pause: When actively downloading or waiting in queue
+      var canPause = !isDone && (isActive || isWaiting);
+      
       var actionButtons = '';
-      if (task._status === 'active') {
-        actionButtons += '<button class="ibtn" onclick="window.ariox.pause(\'' + task.gid + '\')" title="Pause"><svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="4" width="4" height="16"/><rect x="14" y="4" width="4" height="16"/></svg></button>';
-      } else if (task._status === 'waiting' || isPaused) {
-        actionButtons += '<button class="ibtn" onclick="window.ariox.unpause(\'' + task.gid + '\')" title="Resume"><svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor"><polygon points="5 3 19 12 5 21"/></svg></button>';
-      }
-      actionButtons += '<button class="ibtn" onclick="window.ariox.showDetail(\'' + task.gid + '\')" title="Detail"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg></button>';
-      actionButtons += '<button class="ibtn danger" onclick="window.ariox.remove(\'' + task.gid + '\', \'' + task._status + '\')" title="Delete"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button>';
+      
+      // 1. Start / Resume (▶)
+      actionButtons += '<button type="button" class="ibtn ibtn-start" ' + (!canStart ? 'disabled style="opacity:0.35; cursor:not-allowed;"' : '') + ' onclick="event.stopPropagation(); window.ariox.unpause(\'' + task.gid + '\')" title="开始 / 继续 (Start/Resume)"><svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor"><polygon points="5 3 19 12 5 21"/></svg></button>';
+      
+      // 2. Pause (⏸)
+      actionButtons += '<button type="button" class="ibtn ibtn-pause" ' + (!canPause ? 'disabled style="opacity:0.35; cursor:not-allowed;"' : '') + ' onclick="event.stopPropagation(); window.ariox.pause(\'' + task.gid + '\')" title="暂停 (Pause)"><svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="4" width="4" height="16"/><rect x="14" y="4" width="4" height="16"/></svg></button>';
+      
+      // 3. Delete (🗑)
+      actionButtons += '<button type="button" class="ibtn danger" onclick="event.stopPropagation(); window.ariox.remove(\'' + task.gid + '\', \'' + task._status + '\')" title="删除任务 (Delete)"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg></button>';
 
-      return '<div class="task-item" data-gid="' + task.gid + '">' +
+      var isExpanded = !!state.expandedGids[task.gid];
+      var detailObj = state.taskDetails[task.gid] || task;
+
+      // Inline Drawer HTML - Always Preserved in DOM for Instant Toggling
+      var drawerHtml = '';
+      if (true) {
+        var dTotal = +detailObj.totalLength || total || 0;
+        var dDone = +detailObj.completedLength || completed || 0;
+        var dUpload = +detailObj.uploadLength || 0;
+        var dSpeed = +detailObj.downloadSpeed || speed || 0;
+        var dUpSpeed = +detailObj.uploadSpeed || 0;
+        var dPerc = dTotal > 0 ? ((dDone / dTotal) * 100).toFixed(1) : 0;
+        var dPieces = detailObj.numPieces || task.numPieces || '-';
+        var dPieceLen = detailObj.pieceLength ? (' (' + formatBytes(detailObj.pieceLength) + (dict.detailPieceLenUnit || '/块') + ')') : '';
+        var dConns = detailObj.connections || task.connections || '0';
+        var dDir = detailObj.dir || task.dir || '-';
+        var dEta = (dSpeed > 0 && dTotal > dDone) ? formatETA(dTotal, dDone, dSpeed) : (dDone >= dTotal && dTotal > 0 ? (dict.detailCompletedStatus || '已完成') : '-');
+        var dError = detailObj.errorMessage ? ('<span style="color:#ef4444">' + detailObj.errorMessage + '</span>') : '';
+
+        var filesList = detailObj.files || task.files || [];
+        var urisList = (filesList.length > 0 && filesList[0].uris) ? filesList[0].uris : [];
+
+        drawerHtml = '<div class="task-detail-drawer" style="display:' + (isExpanded ? 'block' : 'none') + ';" onclick="event.stopPropagation()">' +
+          '<table class="detail-spec-table">' +
+            '<tbody>' +
+              '<tr>' +
+                '<th style="width:110px;">' + (dict.detailGid || '任务 GID') + '</th><td><code>' + task.gid + '</code></td>' +
+                '<th style="width:110px;">' + (dict.detailStatus || '运行状态') + '</th><td>' + (detailObj.status || task.status) + (dError ? ' · ' + dError : '') + '</td>' +
+              '</tr>' +
+              '<tr>' +
+                '<th>' + (dict.detailTotalSize || '文件大小') + '</th><td>' + formatBytes(dTotal) + '</td>' +
+                '<th>' + (dict.detailProgress || '下载进度') + '</th><td>' + formatBytes(dDone) + ' (' + dPerc + '%)</td>' +
+              '</tr>' +
+              '<tr>' +
+                '<th>' + (dict.detailDownSpeed || '下载速度') + '</th><td><span class="speed-hl">' + formatSpeed(dSpeed) + '</span></td>' +
+                '<th>' + (dict.detailUpSpeed || '上传速度') + '</th><td><span class="up-hl">' + formatSpeed(dUpSpeed) + '</span></td>' +
+              '</tr>' +
+              '<tr>' +
+                '<th>' + (dict.detailPiecesConns || '分块与连接') + '</th><td>' + dPieces + ' ' + (dict.detailPiecesUnit || '块') + dPieceLen + ' · ' + dConns + ' ' + (dict.detailConnectionsUnit || '连接') + '</td>' +
+                '<th>' + (dict.detailEta || '剩余时间') + '</th><td>' + dEta + '</td>' +
+              '</tr>' +
+              '<tr>' +
+                '<th>' + (dict.detailSaveDir || '存储目录') + '</th><td colspan="3"><code>' + dDir + '</code></td>' +
+              '</tr>' +
+            '</tbody>' +
+          '</table>';
+
+        if (filesList.length > 0) {
+          drawerHtml += '<div class="detail-section"><div class="detail-sec-title">' + (dict.detailFileList || '单文件列表') + ' (' + filesList.length + ')</div>' +
+            '<table class="detail-table files-table"><thead><tr><th style="width:45px">#</th><th>' + (dict.detailFileName || '文件名') + '</th><th style="width:100px;text-align:right">' + (dict.detailSize || '大小') + '</th><th style="width:140px;text-align:right">' + (dict.detailProgress || '进度') + '</th></tr></thead><tbody>';
+          filesList.forEach(function (f, i) {
+            var fName = f.path ? f.path.split('/').pop() : (getTaskName(task) || 'File ' + (i + 1));
+            var fPerc = f.length > 0 ? ((f.completedLength / f.length) * 100).toFixed(0) : 0;
+            drawerHtml += '<tr><td>' + (i + 1) + '</td><td style="word-break:break-all">' + fName + '</td><td style="text-align:right">' + formatBytes(f.length) + '</td><td style="text-align:right"><span class="mini-bar"><span class="mini-fill" style="width:' + fPerc + '%"></span></span> ' + fPerc + '%</td></tr>';
+          });
+          drawerHtml += '</tbody></table></div>';
+        }
+
+        if (urisList.length > 0) {
+          drawerHtml += '<div class="detail-section" style="margin-top:12px;"><div class="detail-sec-title">' + (dict.detailPeersUris || '连接节点与网络源') + ' (' + urisList.length + ')</div><div class="uri-list">';
+          urisList.forEach(function (u) {
+            var badgeClass = u.status === 'used' ? 'uri-badge used' : 'uri-badge';
+            drawerHtml += '<div class="uri-row"><span class="' + badgeClass + '">' + u.status + '</span><span class="uri-text">' + u.uri + '</span></div>';
+          });
+          drawerHtml += '</div></div>';
+        }
+
+        drawerHtml += '</div>';
+      }
+
+      return '<div class="task-item ' + (isExpanded ? 'is-expanded' : '') + '" data-gid="' + task.gid + '" onclick="window.ariox.toggleDetail(\'' + task.gid + '\')">' +
         '<div class="task-row-top">' +
-          '<div class="task-identity">' +
+          '<div class="task-identity" title="点击展开/收起详情">' +
             '<div class="task-icon-box">' +
               (isBT ? '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/></svg>' : '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>') +
             '</div>' +
             '<div class="task-title" title="' + name + '">' + name + '</div>' +
+            '<svg class="task-chevron-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="6 9 12 15 18 9"/></svg>' +
           '</div>' +
-          '<div class="task-item-actions">' + actionButtons + '</div>' +
+          '<div class="task-item-actions" onclick="event.stopPropagation()">' + actionButtons + '</div>' +
         '</div>' +
         '<div class="task-bar-track">' +
           '<div class="task-bar-fill ' + progressClass + '" style="width: ' + percent + '%"></div>' +
         '</div>' +
         '<div class="task-row-bottom">' +
-          '<div>' + formatBytes(completed) + ' / ' + formatBytes(total) + ' (' + percent + '%)</div>' +
-          '<div>' + statusText + '</div>' +
+          '<div class="task-row-bottom-left">' + formatBytes(completed) + ' / ' + formatBytes(total) + ' (' + percent + '%)</div>' +
+          '<div class="task-row-bottom-right">' + statsRightHtml + '</div>' +
         '</div>' +
+        drawerHtml +
       '</div>';
     }).join('');
 
     el.taskList.innerHTML = html;
   }
 
-  // --- Task Actions ---
-  window.ariox = {
-    pause: function (gid) {
-      rpc('pause', [gid]).then(function () {
-        writeBackendLog('[TASK-PAUSE] Paused task GID: ' + gid);
-        fetchData();
-      }).catch(function (e) { alert(e.message); });
-    },
-    unpause: function (gid) {
-      rpc('unpause', [gid]).then(function () {
-        writeBackendLog('[TASK-RESUME] Resumed task GID: ' + gid);
-        fetchData();
-      }).catch(function (e) { alert(e.message); });
-    },
-    remove: function (gid, status) {
-      var method = (status === 'stopped') ? 'removeDownloadResult' : 'remove';
-      rpc(method, [gid]).then(function () {
-        writeBackendLog('[TASK-REMOVE] Removed task GID: ' + gid);
-        fetchData();
-      }).catch(function (e) { alert(e.message); });
-    },
-    showDetail: function (gid) {
-      rpc('tellStatus', [gid])
-        .then(function (task) {
-          var name = getTaskName(task);
-          var html = '<h3 style="font-size:14px;word-break:break-all;margin-bottom:12px;color:var(--text-main)">' + name + '</h3>';
-          
-          html += '<table class="detail-table">' +
-            '<tr><th>GID</th><td><code>' + task.gid + '</code></td></tr>' +
-            '<tr><th>Status</th><td>' + task.status + '</td></tr>' +
-            '<tr><th>Total Size</th><td>' + formatBytes(task.totalLength) + '</td></tr>' +
-            '<tr><th>Completed</th><td>' + formatBytes(task.completedLength) + '</td></tr>' +
-            '<tr><th>Download Speed</th><td>' + formatSpeed(task.downloadSpeed) + '</td></tr>' +
-            '<tr><th>Upload Speed</th><td>' + formatSpeed(task.uploadSpeed) + '</td></tr>' +
-            '<tr><th>Pieces / Conns</th><td>' + (task.numPieces || '-') + ' / ' + (task.connections || '-') + '</td></tr>' +
-            '<tr><th>Save Directory</th><td><code>' + (task.dir || '-') + '</code></td></tr>' +
-          '</table>';
-
-          if (task.files && task.files.length > 0) {
-            html += '<div class="detail-section"><h4>Files (' + task.files.length + ')</h4>';
-            html += '<table class="detail-table"><thead><tr><th>#</th><th>Name</th><th>Size</th><th>Progress</th></tr></thead><tbody>';
-            task.files.forEach(function (f, i) {
-              var fName = f.path ? f.path.split('/').pop() : 'File ' + (i + 1);
-              var fPerc = f.length > 0 ? ((f.completedLength / f.length) * 100).toFixed(0) : 0;
-              html += '<tr><td>' + (i + 1) + '</td><td style="word-break:break-all">' + fName + '</td><td>' + formatBytes(f.length) + '</td><td><span class="mini-bar"><span class="mini-fill" style="width:' + fPerc + '%"></span></span> ' + fPerc + '%</td></tr>';
-            });
-            html += '</tbody></table></div>';
-          }
-
-          if (task.files && task.files[0] && task.files[0].uris && task.files[0].uris.length > 0) {
-            html += '<div class="detail-section"><h4>Peers / URIs (' + task.files[0].uris.length + ')</h4><ul class="uri-list">';
-            task.files[0].uris.forEach(function (u) {
-              html += '<li><span class="uri-badge ' + (u.status === 'used' ? 'used' : 'waiting') + '">' + u.status + '</span> <code>' + u.uri + '</code></li>';
-            });
-            html += '</ul></div>';
-          }
-
-          el.detailContent.innerHTML = html;
-          el.modalDetail.classList.add('show');
-        })
-        .catch(function (e) { alert(e.message); });
-    }
-  };
-
-  // --- Global Settings Logic ---
+// --- Global Settings Logic ---
   function loadGlobalSettings() {
     rpc('getGlobalOption')
       .then(function (opts) {
@@ -1319,7 +1601,34 @@
           var inputId = SETTINGS_MAP[key];
           var input = document.getElementById(inputId);
           if (input && opts[key] !== undefined) {
-            input.value = opts[key];
+            var rawVal = opts[key];
+            if (key === 'disk-cache') {
+              // Convert raw bytes from backend to MB for UI
+              var mbVal = 0;
+              if (typeof rawVal === 'string' && (rawVal.endsWith('M') || rawVal.endsWith('m'))) {
+                mbVal = parseInt(rawVal, 10) || 0;
+              } else if (typeof rawVal === 'string' && (rawVal.endsWith('K') || rawVal.endsWith('k'))) {
+                mbVal = Math.round(parseInt(rawVal, 10) / 1024);
+              } else {
+                var numBytes = parseInt(rawVal, 10) || 0;
+                mbVal = numBytes > 0 ? Math.round(numBytes / 1048576) : 0;
+              }
+              input.value = mbVal;
+            } else if (key === 'max-overall-download-limit' || key === 'max-overall-upload-limit') {
+              // Convert raw bytes/sec from backend to KB/s for UI
+              var kbVal = 0;
+              if (typeof rawVal === 'string' && (rawVal.endsWith('M') || rawVal.endsWith('m'))) {
+                kbVal = (parseInt(rawVal, 10) || 0) * 1024;
+              } else if (typeof rawVal === 'string' && (rawVal.endsWith('K') || rawVal.endsWith('k'))) {
+                kbVal = parseInt(rawVal, 10) || 0;
+              } else {
+                var rawBytes = parseInt(rawVal, 10) || 0;
+                kbVal = rawBytes > 0 ? Math.round(rawBytes / 1024) : 0;
+              }
+              input.value = kbVal;
+            } else {
+              input.value = rawVal;
+            }
           }
         });
       })
@@ -1333,10 +1642,22 @@
     var changedList = [];
 
     Object.keys(SETTINGS_MAP).forEach(function (key) {
+      if (key === 'dir') return; // Do not overwrite download directory from web console
       var inputId = SETTINGS_MAP[key];
       var input = document.getElementById(inputId);
       if (input && input.value !== undefined) {
         var val = input.value.trim();
+        
+        if (key === 'disk-cache') {
+          // Robust calculation: User MB * 1048576 -> Raw integer bytes fed to backend
+          var numMb = parseFloat(val) || 0;
+          val = numMb > 0 ? String(Math.round(numMb * 1048576)) : '0';
+        } else if (key === 'max-overall-download-limit' || key === 'max-overall-upload-limit') {
+          // Robust calculation: User KB/s * 1024 -> Raw bytes/sec fed to backend
+          var numKb = parseFloat(val) || 0;
+          val = numKb > 0 ? String(Math.round(numKb * 1024)) : '0';
+        }
+
         newOpts[key] = val;
 
         if (state.cachedOptions[key] !== undefined && state.cachedOptions[key] !== val) {
@@ -1443,24 +1764,18 @@
     });
   }
 
-  el.toggleSettings.addEventListener('click', function (e) {
-    e.preventDefault();
-    el.settingsDropdown.classList.toggle('open');
-    if (state.currentView !== 'settings') {
-      showSettingsView(state.activeTab || 'engine');
-    }
-  });
 
-  document.querySelectorAll('.nav-sub-link[data-nav="settings"]').forEach(function (subLink) {
-    subLink.addEventListener('click', function (e) {
+
+  document.querySelectorAll('.sidebar .nav-link[data-nav="settings"]').forEach(function (link) {
+    link.addEventListener('click', function (e) {
       e.preventDefault();
       var tab = this.getAttribute('data-tab');
       showSettingsView(tab);
     });
   });
 
-  el.btnSaveSettings.addEventListener('click', saveGlobalSettings);
-  el.btnResetSettings.addEventListener('click', loadGlobalSettings);
+  if (el.btnSaveSettings) el.btnSaveSettings.addEventListener('click', saveGlobalSettings);
+  if (el.btnResetSettings) el.btnResetSettings.addEventListener('click', loadGlobalSettings);
 
   if (el.logTextInvert) el.logTextInvert.addEventListener('change', function () { renderSyslog(false); });
   if (el.logTextFilter) el.logTextFilter.addEventListener('input', function () { renderSyslog(false); });
@@ -1503,33 +1818,61 @@
     });
   }
 
-  el.searchInput.addEventListener('input', function () {
+  if (el.searchInput) el.searchInput.addEventListener('input', function () {
     state.search = this.value;
     renderTasks();
   });
 
-  el.btnResumeAll.addEventListener('click', function () {
+  if (el.btnResumeAll) el.btnResumeAll.addEventListener('click', function () {
+    var dict = I18N[currentLang] || I18N['zh-CN'];
+    var hasWaiting = state.tasks.some(function(t) { return t.status === 'paused' || t.status === 'waiting'; });
+    
     rpc('unpauseAll').then(function () {
       writeBackendLog('[TASK-BATCH-RESUME] Resumed all active tasks');
       fetchData();
-    }).catch(function (e) { alert(e.message); });
+      showToast(hasWaiting ? dict.toastResumeAll : dict.toastResumeEmpty, hasWaiting ? 'success' : 'info');
+    }).catch(function (e) {
+      showToast(e.message || 'Error', 'error');
+    });
   });
 
-  el.btnPauseAll.addEventListener('click', function () {
-    rpc('pauseAll').then(function () {
+  if (el.btnPauseAll) el.btnPauseAll.addEventListener('click', function () {
+    var dict = I18N[currentLang] || I18N['zh-CN'];
+    var hasActive = state.tasks.some(function(t) { return t.status === 'active'; });
+
+    rpc('forcePauseAll').catch(function() {
+      return rpc('pauseAll');
+    }).then(function () {
       writeBackendLog('[TASK-BATCH-PAUSE] Paused all active tasks');
       fetchData();
-    }).catch(function (e) { alert(e.message); });
+      showToast(hasActive ? dict.toastPauseAll : dict.toastPauseEmpty, hasActive ? 'warning' : 'info');
+    }).catch(function (e) {
+      showToast(e.message || 'Error', 'error');
+    });
   });
 
-  el.btnPurge.addEventListener('click', function () {
+  if (el.btnPurge) el.btnPurge.addEventListener('click', function () {
+    var dict = I18N[currentLang] || I18N['zh-CN'];
+    var hasStopped = state.tasks.some(function(t) { return t.status === 'complete' || t.status === 'error' || t.status === 'removed'; });
+
+    if (!hasStopped) {
+      showToast(dict.toastPurgeEmpty, 'info');
+      return;
+    }
+
     rpc('purgeDownloadResult').then(function () {
       writeBackendLog('[TASK-BATCH-PURGE] Purged all completed and stopped task records');
       fetchData();
-    }).catch(function (e) { alert(e.message); });
+      showToast(dict.toastPurgeAll, 'success');
+    }).catch(function (e) {
+      showToast(e.message || 'Error', 'error');
+    });
   });
 
-  el.btnNewTask.addEventListener('click', function () {
+  
+
+
+  if (el.btnNewTask) el.btnNewTask.addEventListener('click', function () {
     el.taskUrls.value = '';
     el.taskDir.value = '';
     state.selectedFiles = [];
@@ -1538,24 +1881,24 @@
     el.modalNewTask.classList.add('show');
   });
 
-  el.torrentDropzone.addEventListener('click', function () {
+  if (el.torrentDropzone) el.torrentDropzone.addEventListener('click', function () {
     el.torrentFileInput.click();
   });
 
-  el.torrentFileInput.addEventListener('change', function (e) {
+  if (el.torrentFileInput) el.torrentFileInput.addEventListener('change', function (e) {
     handleFiles(e.target.files);
   });
 
-  el.torrentDropzone.addEventListener('dragover', function (e) {
+  if (el.torrentDropzone) el.torrentDropzone.addEventListener('dragover', function (e) {
     e.preventDefault();
     this.style.borderColor = 'var(--luci-blue)';
   });
 
-  el.torrentDropzone.addEventListener('dragleave', function () {
+  if (el.torrentDropzone) el.torrentDropzone.addEventListener('dragleave', function () {
     this.style.borderColor = 'var(--border-main)';
   });
 
-  el.torrentDropzone.addEventListener('drop', function (e) {
+  if (el.torrentDropzone) el.torrentDropzone.addEventListener('drop', function (e) {
     e.preventDefault();
     this.style.borderColor = 'var(--border-main)';
     handleFiles(e.dataTransfer.files);
@@ -1569,7 +1912,7 @@
     }
   }
 
-  el.btnSubmitTask.addEventListener('click', function () {
+  if (el.btnSubmitTask) el.btnSubmitTask.addEventListener('click', function () {
     var rawUrls = el.taskUrls.value.trim();
     var customDir = el.taskDir.value.trim();
     var options = {};

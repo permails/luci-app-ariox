@@ -9,8 +9,6 @@ A modern, high-performance Aria2 download management interface plugin designed f
 - **Modern Web UI**: Responsive, elegant download management interface with full task and file controls.
 - **Native OpenWrt Integration**: Built with client-side JavaScript rendering (LuCI JS) standards.
 - **Zero-Touch Auto-Mount**: Automatically detects and mounts EMMC, NVMe, SATA HDD, and USB storage partitions (>= 4GB) on first boot.
-- **High-Efficiency Logs**: Dedicated, non-blocking 0.01s engine audit logs with `[ARIOX-WEB]` tags.
-- **Multilingual Support (i18n)**: Fully compatible with standard OpenWrt PO/POT translation catalogs.
 
 ---
 

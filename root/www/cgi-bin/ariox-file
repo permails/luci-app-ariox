@@ -101,18 +101,17 @@ fi
 
 # Action: Delete
 if [ "$action" = "delete" ]; then
-    if [ -z "$target_path" ] || [ "$target_path" = "/" ] || [ ! -e "$target_path" ]; then
+    if [ -z "$target_path" ] || [ "$target_path" = "/" ]; then
         echo '{"success":false,"error":"Invalid deletion path"}'
         exit 0
     fi
 
-    if rm -rf "$target_path" 2>/dev/null; then
-        now=$(date '+%Y-%m-%d %H:%M:%S')
-        printf "%s [ARIOX-WEB] [FILE-DELETE] %s\n" "$now" "$target_path" >> "$LOG_FILE" 2>/dev/null
-        echo '{"success":true}'
-    else
-        echo '{"success":false,"error":"Delete failed, please check file permissions"}'
-    fi
+    # Robust cleanup: eradicate target file, .aria2 metadata control file, and partial chunks
+    base_target="${target_path%.aria2}"
+    rm -rf "$target_path" "$base_target" "${base_target}.aria2" "${base_target}.aria2.tmp" 2>/dev/null
+    now=$(date '+%Y-%m-%d %H:%M:%S')
+    printf "%s [ARIOX-WEB] [FILE-DELETE] %s\n" "$now" "$target_path" >> "$LOG_FILE" 2>/dev/null
+    echo '{"success":true}'
     exit 0
 fi
 

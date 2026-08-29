@@ -9,7 +9,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>Ariox</title>
   <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
-  <link rel="stylesheet" href="./css/app.css?v=3.7" />
+  <link rel="stylesheet" href="./css/app.css?v=25.0" />
 </head>
 <body>
 
@@ -52,12 +52,6 @@
         <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
         <span data-i18n="newTask">新建任务</span>
       </button>
-      <div class="header-btn-group">
-        <button class="btn-icon" id="btn-resume-all" title="全部继续 / Resume All"><svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor"><polygon points="5 3 19 12 5 21"/></svg></button>
-        <button class="btn-icon" id="btn-pause-all" title="全部暂停 / Pause All"><svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="4" width="4" height="16"/><rect x="14" y="4" width="4" height="16"/></svg></button>
-        <button class="btn-icon" id="btn-purge" title="清空已完成 / Purge Stopped"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg></button>
-        <button class="btn-icon btn-icon-danger" id="nav-logout" title="退出登录 / Logout"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg></button>
-      </div>
     </div>
   </header>
 
@@ -154,24 +148,41 @@
         
         <div class="sidebar-divider"></div>
         
-        <!-- Collapsible Settings Dropdown -->
+        <!-- System Settings Top-Level Menu Items -->
         <div class="sidebar-section-label" data-i18n="navSystem">系统设置</div>
-        <div class="sidebar-dropdown open" id="settings-dropdown">
-          <a class="nav-link nav-dropdown-toggle" id="toggle-settings">
-            <div class="nav-link-left">
-              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 00.33 1.82l.06.06a2 2 0 010 2.83 2 2 0 01-2.83 0l-.06-.06a1.65 1.65 0 00-1.82-.33 1.65 1.65 0 00-1 1.51V21a2 2 0 01-4 0v-.09A1.65 1.65 0 009 19.4a1.65 1.65 0 00-1.82.33l-.06.06a2 2 0 01-2.83-2.83l.06-.06A1.65 1.65 0 004.68 15a1.65 1.65 0 00-1.51-1H3a2 2 0 010-4h.09A1.65 1.65 0 004.6 9a1.65 1.65 0 00-.33-1.82l-.06-.06a2 2 0 012.83-2.83l.06.06A1.65 1.65 0 009 4.68a1.65 1.65 0 001-1.51V3a2 2 0 014 0v.09a1.65 1.65 0 001 1.51 1.65 1.65 0 001.82-.33l.06-.06a2 2 0 012.83 2.83l-.06.06A1.65 1.65 0 0019.4 9a1.65 1.65 0 001.51 1H21a2 2 0 010 4h-.09a1.65 1.65 0 00-1.51 1z"/></svg>
-              <span data-i18n="navSettings">全局设置</span>
-            </div>
-            <svg class="dropdown-chevron" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="6 9 12 15 18 9"/></svg>
-          </a>
-          <div class="sidebar-sub-menu" id="settings-sub-menu">
-            <a class="nav-sub-link active" data-nav="settings" data-tab="engine" data-i18n="tabEngine">基础引擎</a>
-            <a class="nav-sub-link" data-nav="settings" data-tab="speed" data-i18n="tabSpeed">速度限制</a>
-            <a class="nav-sub-link" data-nav="settings" data-tab="bittorrent" data-i18n="tabBT">BitTorrent</a>
-            <a class="nav-sub-link" data-nav="settings" data-tab="network" data-i18n="tabNetwork">网络设置</a>
-            <a class="nav-sub-link" data-nav="settings" data-tab="logs" data-i18n="tabLogs">运行日志</a>
+        <a class="nav-link" data-nav="settings" data-tab="engine">
+          <div class="nav-link-left">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 00.33 1.82l.06.06a2 2 0 010 2.83 2 2 0 01-2.83 0l-.06-.06a1.65 1.65 0 00-1.82-.33 1.65 1.65 0 00-1 1.51V21a2 2 0 01-4 0v-.09A1.65 1.65 0 009 19.4a1.65 1.65 0 00-1.82.33l-.06.06a2 2 0 01-2.83-2.83l.06-.06A1.65 1.65 0 004.68 15a1.65 1.65 0 00-1.51-1H3a2 2 0 010-4h.09A1.65 1.65 0 004.6 9a1.65 1.65 0 00-.33-1.82l-.06-.06a2 2 0 012.83-2.83l.06.06A1.65 1.65 0 009 4.68a1.65 1.65 0 001-1.51V3a2 2 0 014 0v.09a1.65 1.65 0 001 1.51 1.65 1.65 0 001.82-.33l.06-.06a2 2 0 012.83 2.83l-.06.06A1.65 1.65 0 0019.4 9a1.65 1.65 0 001.51 1H21a2 2 0 010 4h-.09a1.65 1.65 0 00-1.51 1z"/></svg>
+            <span data-i18n="tabEngine">基础引擎</span>
           </div>
-        </div>
+        </a>
+        <a class="nav-link" data-nav="settings" data-tab="speed">
+          <div class="nav-link-left">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2v4m0 12v4M4.93 4.93l2.83 2.83m8.48 8.48l2.83 2.83M2 12h4m12 0h4"/><circle cx="12" cy="12" r="9"/><polyline points="12 12 16 8"/></svg>
+            <span data-i18n="tabSpeed">速度限制</span>
+          </div>
+        </a>
+        <a class="nav-link" data-nav="settings" data-tab="bittorrent">
+          <div class="nav-link-left">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 14.899A7 7 0 1 1 15.71 8h1.79a4.5 4.5 0 0 1 2.5 8.242"/><path d="M12 12v9"/><path d="m8 17 4 4 4-4"/></svg>
+            <span data-i18n="tabBT">BitTorrent</span>
+          </div>
+        </a>
+        <a class="nav-link" data-nav="settings" data-tab="network">
+          <div class="nav-link-left">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg>
+            <span data-i18n="tabNetwork">网络设置</span>
+          </div>
+        </a>
+        <a class="nav-link" data-nav="settings" data-tab="logs">
+          <div class="nav-link-left">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/><polyline points="10 9 9 9 8 9"/></svg>
+            <span data-i18n="tabLogs">运行日志</span>
+          </div>
+        </a>
+      </div>
+      <div class="sidebar-footer-pinned">
+        <button class="sidebar-red-logout-btn" id="btn-sidebar-logout" title="Log Out"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg><span data-i18n="btnLogout">退出登录</span></button>
       </div>
     </aside>
 
@@ -180,9 +191,16 @@
       <!-- 1. Task View -->
       <div class="view-panel" id="view-tasks">
         <div class="toolbar-panel">
-          <div class="search-wrap">
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
-            <input type="text" id="search-input" placeholder="Search tasks..." />
+          <div class="toolbar-left">
+            <div class="search-wrap">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+              <input type="text" id="search-input" placeholder="Search tasks..." />
+            </div>
+            <div class="batch-btn-group">
+              <button class="ghost-tool-btn" id="btn-resume-all" title="全部继续 (Resume All)"><svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor"><polygon points="5 3 19 12 5 21"/></svg></button>
+              <button class="ghost-tool-btn" id="btn-pause-all" title="全部暂停 (Pause All)"><svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="4" width="4" height="16"/><rect x="14" y="4" width="4" height="16"/></svg></button>
+              <button class="ghost-tool-btn danger" id="btn-purge" title="清空已完成/已停止记录 (Purge Stopped)"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg></button>
+            </div>
           </div>
           <div class="toolbar-stat-hint" id="task-filter-hint">显示全部任务</div>
         </div>
@@ -265,7 +283,7 @@
         <fieldset class="settings-fieldset" id="sec-engine"><legend data-i18n="secEngine">基础引擎配置</legend>
           <div class="field-group">
             <label data-i18n="lblDir">默认下载目录</label>
-            <input type="text" class="field-input" id="set-dir" />
+            <input type="text" class="field-input" id="set-dir" readonly disabled style="background:#f1f5f9; color:#64748b; cursor:not-allowed; border-color:#e2e8f0;" />
             <span class="field-hint" data-i18n="hintDir">下载文件的默认存储路径，建议挂载至 U盘/硬盘。</span>
           </div>
           <div class="settings-row">
@@ -287,9 +305,12 @@
               <span class="field-hint" data-i18n="hintSplit">分片数越大下载越快，但占用更多路由器连接资源</span>
             </div>
             <div class="field-group">
-              <label data-i18n="lblDiskCache">磁盘写入缓存</label>
-              <input type="text" class="field-input" id="set-disk-cache" />
-              <span class="field-hint" data-i18n="hintDiskCache">内存缓存大小，如 16M (16777216) 或 32M</span>
+              <label data-i18n="lblDiskCache">磁盘写入缓存 (MB)</label>
+              <div style="position:relative; display:flex; align-items:center;">
+                <input type="number" class="field-input" id="set-disk-cache" min="0" max="2048" placeholder="16" style="padding-right:45px;" />
+                <span style="position:absolute; right:12px; font-size:12px; color:#64748b; font-weight:600; pointer-events:none;">MB</span>
+              </div>
+              <span class="field-hint" data-i18n="hintDiskCache">内存缓存大小，以 MB 为单位 (推荐 16 或 32，0 为禁用缓存)</span>
             </div>
           </div>
           <div class="settings-row">
@@ -314,14 +335,20 @@
         <fieldset class="settings-fieldset" id="sec-speed" style="display:none"><legend data-i18n="secSpeed">全局带宽与速度限制</legend>
           <div class="settings-row">
             <div class="field-group">
-              <label data-i18n="lblMaxDlSpeed">全局下载限速</label>
-              <input type="text" class="field-input" id="set-max-dl-speed" />
-              <span class="field-hint" data-i18n="hintMaxDlSpeed">字节/秒 (例: 1M=1048576, 500K=512000, 0 为不限速)</span>
+              <label data-i18n="lblMaxDlSpeed">全局下载限速 (KB/s)</label>
+              <div style="position:relative; display:flex; align-items:center;">
+                <input type="number" class="field-input" id="set-max-dl-speed" min="0" placeholder="0" style="padding-right:55px;" />
+                <span style="position:absolute; right:12px; font-size:12px; color:#64748b; font-weight:600; pointer-events:none;">KB/s</span>
+              </div>
+              <span class="field-hint" data-i18n="hintMaxDlSpeed">最大下载速度限制 (单位: KB/s，例: 填 5120 为 5MB/s，填 0 为不限速)</span>
             </div>
             <div class="field-group">
-              <label data-i18n="lblMaxUlSpeed">全局上传限速</label>
-              <input type="text" class="field-input" id="set-max-ul-speed" />
-              <span class="field-hint" data-i18n="hintMaxUlSpeed">字节/秒 (例: 500K=512000, 0 为不限速)</span>
+              <label data-i18n="lblMaxUlSpeed">全局上传限速 (KB/s)</label>
+              <div style="position:relative; display:flex; align-items:center;">
+                <input type="number" class="field-input" id="set-max-ul-speed" min="0" placeholder="0" style="padding-right:55px;" />
+                <span style="position:absolute; right:12px; font-size:12px; color:#64748b; font-weight:600; pointer-events:none;">KB/s</span>
+              </div>
+              <span class="field-hint" data-i18n="hintMaxUlSpeed">最大上传速度限制 (单位: KB/s，例: 填 1024 为 1MB/s，填 0 为不限速)</span>
             </div>
           </div>
         </fieldset>
@@ -488,6 +515,19 @@
         </div>
       </div>
     </main>
+
+    <!-- Global Bottom Footer Bar -->
+    <footer class="app-global-footer">
+      <div class="footer-left-col">
+        <span class="footer-dot-live"></span>
+        <div class="footer-ver-badge">Ariox v1.26.8</div>
+        <span class="footer-divider-line"></span>
+        <span class="footer-sub-text">OpenWrt Aria2 Manager</span>
+      </div>
+      <div class="footer-right-col">
+        <span class="footer-copyright-text">High-Performance Download Management Console</span>
+      </div>
+    </footer>
   </div>
 
   <!-- Rename Modal -->
@@ -566,6 +606,42 @@
     </div>
   </div>
 
+  
+  <!-- Delete Task Confirmation Modal -->
+  <div class="modal-layer" id="modal-delete-task" onclick="if(event.target===this)this.classList.remove('show')">
+    <div class="modal-box" style="max-width:440px">
+      <div class="modal-title-row">
+        <h2 id="del-modal-title">终止并删除任务</h2>
+        <button class="modal-close-btn" onclick="document.getElementById('modal-delete-task').classList.remove('show')">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+        </button>
+      </div>
+      <div class="modal-body-pad">
+        <div class="del-task-name-box" id="del-task-name">Task Name</div>
+        
+        <!-- Scenario A: Completed Task -->
+        <div id="del-scenario-complete" style="display:none">
+          <label class="del-checkbox-label">
+            <input type="checkbox" id="del-checkbox-files" />
+            <span>同时删除已下载的本地文件</span>
+          </label>
+        </div>
+        
+        <!-- Scenario B: Incomplete Task -->
+        <div id="del-scenario-incomplete" style="display:none">
+          <div class="del-warning-banner">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#dc2626" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
+            <div>该任务尚未完成，删除将同时清理磁盘上的未完成文件。</div>
+          </div>
+        </div>
+      </div>
+      <div class="modal-btn-row">
+        <button class="btn btn-default" onclick="document.getElementById('modal-delete-task').classList.remove('show')">取消</button>
+        <button class="btn btn-danger" id="btn-confirm-delete-task" onclick="window.ariox.confirmDeleteExecution()">终止并删除</button>
+      </div>
+    </div>
+  </div>
+
   <!-- Task Detail Modal -->
   <div class="modal-layer" id="modal-detail" onclick="if(event.target===this)this.classList.remove('show')">
     <div class="modal-box" style="max-width:700px;max-height:85vh;overflow-y:auto">
@@ -579,6 +655,6 @@
     </div>
   </div>
 
-  <script src="./js/app.js?v=3.9"></script>
+  <script src="./js/app.js?v=25.0"></script>
 </body>
 </html>

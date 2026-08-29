@@ -171,7 +171,9 @@ uci commit aria2
 mkdir -p /www/ariox
 [ -d /www/cgi-bin ] && ln -sf /www/cgi-bin /www/ariox/cgi-bin
 
-if [ -d /etc/nginx ] || [ -x /usr/sbin/nginx ]; then
+# Detect whether Nginx is the active or installed Web server
+if [ -d /etc/nginx ] || [ -x /usr/sbin/nginx ] || [ -x /usr/bin/nginx ] || [ -f /etc/init.d/nginx ]; then
+	# --- NGINX MODE ---
 	mkdir -p /etc/nginx/conf.d
 	cat << 'NGINX_EOF' > /etc/nginx/conf.d/ariox.conf
 #
@@ -203,8 +205,11 @@ server {
     }
 }
 NGINX_EOF
-	/etc/init.d/nginx reload >/dev/null 2>&1 || /etc/init.d/nginx restart >/dev/null 2>&1
+	if [ -f /etc/init.d/nginx ]; then
+		/etc/init.d/nginx reload >/dev/null 2>&1 || /etc/init.d/nginx restart >/dev/null 2>&1
+	fi
 else
+	# --- UHTTPD MODE ---
 	uci -q get uhttpd.ariox >/dev/null || {
 		uci set uhttpd.ariox=uhttpd
 		uci add_list uhttpd.ariox.listen_http="0.0.0.0:6880"
@@ -213,8 +218,10 @@ else
 		uci set uhttpd.ariox.cgi_prefix="/cgi-bin"
 		uci set uhttpd.ariox.max_requests="3"
 		uci commit uhttpd
-		/etc/init.d/uhttpd restart >/dev/null 2>&1
 	}
+	if [ -f /etc/init.d/uhttpd ]; then
+		/etc/init.d/uhttpd restart >/dev/null 2>&1
+	fi
 fi
 
 exit 0
