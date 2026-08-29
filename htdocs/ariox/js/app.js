@@ -1,3 +1,9 @@
+/*
+ * Copyright (C) 2026 permails <logo@permails.com>
+ *
+ * This is free software, licensed under the MIT License.
+ */
+
 /**
  * Ariox - Modern Download Manager & File System Controller
  * Full i18n, Mobile Drawer & English [ARIOX-WEB] Audit Logging

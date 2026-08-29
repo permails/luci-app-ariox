@@ -1,3 +1,9 @@
+/*
+ * Copyright (C) 2026 permails <logo@permails.com>
+ *
+ * This is free software, licensed under the MIT License.
+ */
+
 'use strict';
 'require dom';
 'require form';
