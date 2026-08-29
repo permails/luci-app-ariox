@@ -9,7 +9,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>Ariox</title>
   <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
-  <link rel="stylesheet" href="./css/app.css?v=25.0" />
+  <link rel="stylesheet" href="./css/app.css?v=26.0" />
 </head>
 <body>
 
@@ -597,8 +597,34 @@
       </div>
       <div class="field-group">
         <label data-i18n="lblCustomDir">自定义保存路径 (可选, 留空使用全局默认目录)</label>
-        <input type="text" class="field-input" id="task-dir" placeholder="/tmp/aria2/download" />
+        <input type="text" class="field-input" id="task-dir" placeholder="/mnt/emmc0/download" />
       </div>
+
+      <!-- Expandable Advanced Options for Redirect / Auth / Filename -->
+      <div class="adv-options-wrapper" style="margin-top:12px; margin-bottom:16px;">
+        <div class="adv-toggle-btn" id="btn-toggle-adv-task" style="display:flex; align-items:center; justify-content:space-between; padding:8px 12px; background:#f8fafc; border:1px solid #e2e8f0; border-radius:8px; cursor:pointer; font-size:13px; font-weight:600; color:#475569; user-select:none;">
+          <span style="display:flex; align-items:center; gap:6px;">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 00.33 1.82l.06.06a2 2 0 010 2.83 2 2 0 01-2.83 0l-.06-.06a1.65 1.65 0 00-1.82-.33 1.65 1.65 0 00-1 1.51V21a2 2 0 01-4 0v-.09A1.65 1.65 0 009 19.4a1.65 1.65 0 00-1.82.33l-.06.06a2 2 0 01-2.83-2.83l.06-.06A1.65 1.65 0 004.68 15a1.65 1.65 0 00-1.51-1H3a2 2 0 010-4h.09A1.65 1.65 0 004.6 9a1.65 1.65 0 00-.33-1.82l-.06-.06a2 2 0 012.83-2.83l.06.06A1.65 1.65 0 009 4.68a1.65 1.65 0 001-1.51V3a2 2 0 014 0v.09a1.65 1.65 0 001 1.51 1.65 1.65 0 001.82-.33l.06-.06a2 2 0 012.83 2.83l-.06.06A1.65 1.65 0 0019.4 9a1.65 1.65 0 001.51 1H21a2 2 0 010 4h-.09a1.65 1.65 0 00-1.51 1z"/></svg>
+            <span data-i18n="advTaskOptions">高级设置 (自定义文件名 / Cookie / Referer / 请求头)</span>
+          </span>
+          <svg class="adv-chevron" id="adv-task-chevron" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" style="transition:transform 0.2s;"><polyline points="6 9 12 15 18 9"/></svg>
+        </div>
+        <div class="adv-options-drawer" id="adv-task-drawer" style="display:none; padding:12px; margin-top:6px; background:#f8fafc; border:1px solid #e2e8f0; border-radius:8px;">
+          <div class="field-group" style="margin-bottom:10px;">
+            <label data-i18n="lblTaskOutName">重命名保存文件名 (可选)</label>
+            <input type="text" class="field-input" id="task-out-name" placeholder="例如: update.zip (留空由服务器自动识别)" />
+          </div>
+          <div class="field-group" style="margin-bottom:10px;">
+            <label data-i18n="lblTaskHeaders">自定义 HTTP 请求头 / Cookie / Referer (可选, 每行一条)</label>
+            <textarea class="field-textarea" id="task-headers" style="height:55px; font-size:12px; font-family:monospace;" placeholder="Cookie: auth_token=...&#10;Referer: https://example.com/&#10;Authorization: Bearer ..."></textarea>
+          </div>
+          <div class="field-group" style="margin-bottom:0;">
+            <label data-i18n="lblTaskUA">User-Agent 伪装 (可选)</label>
+            <input type="text" class="field-input" id="task-user-agent" placeholder="默认已自动伪装为 Chrome 桌面浏览器" />
+          </div>
+        </div>
+      </div>
+
       <div class="modal-btn-row">
         <button class="btn btn-default" onclick="document.getElementById('modal-new-task').classList.remove('show')" data-i18n="btnCancel">取消</button>
         <button class="btn btn-primary" id="btn-submit-task" data-i18n="btnStartDownload">开始下载</button>
@@ -655,6 +681,6 @@
     </div>
   </div>
 
-  <script src="./js/app.js?v=25.0"></script>
+  <script src="./js/app.js?v=26.0"></script>
 </body>
 </html>

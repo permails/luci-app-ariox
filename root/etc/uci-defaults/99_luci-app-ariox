@@ -146,6 +146,10 @@ uci set aria2.main.rpc_listen_port="6800"
 uci set aria2.main.enable_logging="1"
 uci set aria2.main.log="/var/log/aria2.log"
 uci set aria2.main.log_level="notice"
+# Optimize Aria2 for redirects, SSL handshake and modern user agents
+uci set aria2.main.check_certificate="0"
+uci set aria2.main.content_disposition_default_utf8="1"
+uci set aria2.main.user_agent="Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/128.0.0.0 Safari/537.36"
 
 # Web Management Console port
 WEB_PORT=$(uci -q get aria2.main.web_port)

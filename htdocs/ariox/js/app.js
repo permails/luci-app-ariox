@@ -153,6 +153,11 @@ detailGid: '任务 GID',
       delCancelBtn: '取消',
       delIncompleteWarning: '该任务尚未完成，删除将同时清理磁盘上的未完成文件。',
       delCompleteCheckbox: '同时删除已下载的本地文件',
+      advTaskOptions: '高级设置 (自定义文件名 / Cookie / Referer / 请求头)',
+      lblTaskOutName: '重命名保存文件名 (可选)',
+      lblTaskHeaders: '自定义 HTTP 请求头 / Cookie / Referer (可选, 每行一条)',
+      lblTaskUA: 'User-Agent 伪装 (可选)',
+
       btnLogout: '退出登录',
       btnResumeAll: '全部开始',
       btnPauseAll: '全部暂停',
@@ -287,6 +292,11 @@ detailGid: 'Task GID',
       delCancelBtn: 'Cancel',
       delIncompleteWarning: 'This task is incomplete. Deleting it will purge temporary partial files on disk.',
       delCompleteCheckbox: 'Also delete downloaded files from disk',
+      advTaskOptions: 'Advanced Options (Custom Filename / Cookie / Headers)',
+      lblTaskOutName: 'Rename Output Filename (Optional)',
+      lblTaskHeaders: 'Custom HTTP Headers / Cookie / Referer (Optional, one per line)',
+      lblTaskUA: 'User-Agent Spoofing (Optional)',
+
       btnLogout: 'Log Out',
       btnResumeAll: 'Resume All',
       btnPauseAll: 'Pause All',
@@ -429,6 +439,12 @@ detailGid: 'Task GID',
     torrentDropzone: document.getElementById('torrent-dropzone'),
     torrentFileInput: document.getElementById('torrent-file-input'),
     taskDir: document.getElementById('task-dir'),
+    taskOutName: document.getElementById('task-out-name'),
+    taskHeaders: document.getElementById('task-headers'),
+    taskUserAgent: document.getElementById('task-user-agent'),
+    btnToggleAdvTask: document.getElementById('btn-toggle-adv-task'),
+    advTaskDrawer: document.getElementById('adv-task-drawer'),
+    advTaskChevron: document.getElementById('adv-task-chevron'),
     btnSubmitTask: document.getElementById('btn-submit-task'),
     modalDetail: document.getElementById('modal-detail'),
     detailContent: document.getElementById('detail-content'),
@@ -1912,11 +1928,42 @@ detailGid: 'Task GID',
     }
   }
 
+  if (el.btnToggleAdvTask && el.advTaskDrawer && el.advTaskChevron) {
+    el.btnToggleAdvTask.addEventListener('click', function (e) {
+      e.preventDefault();
+      var isHidden = el.advTaskDrawer.style.display === 'none';
+      el.advTaskDrawer.style.display = isHidden ? 'block' : 'none';
+      el.advTaskChevron.style.transform = isHidden ? 'rotate(180deg)' : 'rotate(0deg)';
+    });
+  }
+
   if (el.btnSubmitTask) el.btnSubmitTask.addEventListener('click', function () {
     var rawUrls = el.taskUrls.value.trim();
-    var customDir = el.taskDir.value.trim();
-    var options = {};
+    var customDir = el.taskDir ? el.taskDir.value.trim() : '';
+    var outName = el.taskOutName ? el.taskOutName.value.trim() : '';
+    var rawHeaders = el.taskHeaders ? el.taskHeaders.value.trim() : '';
+    var customUA = el.taskUserAgent ? el.taskUserAgent.value.trim() : '';
+
+    var options = {
+      'check-certificate': 'false',
+      'content-disposition-default-utf8': 'true',
+      'conditional-get': 'true'
+    };
+
     if (customDir) options.dir = customDir;
+    if (outName) options.out = outName;
+    if (customUA) {
+      options['user-agent'] = customUA;
+    } else {
+      options['user-agent'] = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/128.0.0.0 Safari/537.36';
+    }
+
+    if (rawHeaders) {
+      var headerList = rawHeaders.split('\n').map(function(h){ return h.trim(); }).filter(Boolean);
+      if (headerList.length > 0) {
+        options.header = headerList;
+      }
+    }
 
     var promises = [];
     var createdItems = [];
