@@ -3,32 +3,24 @@
 		"description": "Grant UCI and system access for luci-app-ariox",
 		"read": {
 			"ubus": {
-				"service": [
-					"list"
-				]
+				"service": [ "list" ]
 			},
 			"file": {
-				"/bin/df": [
-					"exec"
-				],
-				"/etc/passwd": [
-					"read"
-				],
-				"/sbin/logread": [
-					"exec"
-				],
-				"/usr/bin/aria2c": [
-					"exec"
-				]
+				"/bin/df": [ "exec" ],
+				"/etc/passwd": [ "read" ],
+				"/var/log/aria2.log": [ "read" ],
+				"/sbin/logread": [ "exec" ],
+				"/usr/bin/aria2c": [ "exec" ],
+				"/usr/bin/ariox-firewall": [ "exec" ],
+				"/usr/bin/ariox-service": [ "exec" ]
 			},
-			"uci": [
-				"aria2"
-			]
+			"uci": [ "aria2", "firewall", "luci" ]
 		},
 		"write": {
-			"uci": [
-				"aria2"
-			]
+			"file": {
+				"/var/log/aria2.log": [ "write" ]
+			},
+			"uci": [ "aria2", "firewall" ]
 		}
 	}
 }

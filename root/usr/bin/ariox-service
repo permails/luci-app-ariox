@@ -1,0 +1,52 @@
+#!/bin/sh
+# Ariox Service Lifecycle Controller
+
+ACTION="$1"
+
+prepare_env() {
+    DIR=$(uci -q get aria2.main.dir 2>/dev/null)
+    [ -z "$DIR" ] && DIR="/mnt/emmc0/download"
+    USER=$(uci -q get aria2.main.user 2>/dev/null)
+    [ -z "$USER" ] && USER="aria2"
+
+    mkdir -p "$DIR" "/var/etc/aria2" "/var/log" 2>/dev/null
+    chown -R "$USER:$USER" "$DIR" "/var/etc/aria2" 2>/dev/null || chmod -R 777 "$DIR" 2>/dev/null
+}
+
+case "$ACTION" in
+    start)
+        prepare_env
+        uci -q set aria2.main.enabled='1'
+        uci -q commit aria2
+        /etc/init.d/aria2 enable >/dev/null 2>&1
+        /etc/init.d/aria2 restart >/dev/null 2>&1
+        sleep 1
+        if /etc/init.d/aria2 status | grep -q "running"; then
+            echo '{"success":true,"running":true}'
+        else
+            echo '{"success":false,"running":false}'
+        fi
+        ;;
+    stop)
+        uci -q set aria2.main.enabled='0'
+        uci -q commit aria2
+        /etc/init.d/aria2 disable >/dev/null 2>&1
+        /etc/init.d/aria2 stop >/dev/null 2>&1
+        echo '{"success":true,"running":false}'
+        ;;
+    restart)
+        prepare_env
+        /etc/init.d/aria2 restart >/dev/null 2>&1
+        echo '{"success":true}'
+        ;;
+    status)
+        if /etc/init.d/aria2 status | grep -q "running"; then
+            echo '{"running":true}'
+        else
+            echo '{"running":false}'
+        fi
+        ;;
+    *)
+        echo '{"error":"invalid action"}'
+        ;;
+esac

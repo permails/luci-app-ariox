@@ -1,14 +1,580 @@
-<!doctype html>
-<html lang="en">
-  <head>
-    <meta charset="UTF-8" />
-    <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>ariox</title>
-    <script type="module" crossorigin src="./assets/index-C-YFQR86.js"></script>
-    <link rel="stylesheet" crossorigin href="./assets/index-Bbwrukhp.css">
-  </head>
-  <body>
-    <div id="root"></div>
-  </body>
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Ariox</title>
+  <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
+  <link rel="stylesheet" href="./css/app.css?v=3.7" />
+</head>
+<body>
+
+  <!-- App Header -->
+  <header class="app-header">
+    <div style="display:flex;align-items:center">
+      <button type="button" class="btn-mobile-menu" id="btn-mobile-menu" aria-label="Toggle Navigation">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3"><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="18" x2="21" y2="18"/></svg>
+      </button>
+      <a href="#" class="brand" id="brand-link">
+        <div class="brand-icon">
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.3"><path d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/></svg>
+        </div>
+        <div class="brand-text">
+          <span class="brand-name">ARIOX</span>
+        </div>
+      </a>
+    </div>
+
+    <div class="header-stats" id="header-stats" style="display:none">
+      <div class="speed-chip down" title="Download Speed">
+        <span class="dot"></span>
+        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="12" y1="5" x2="12" y2="19"/><polyline points="19 12 12 19 5 12"/></svg>
+        <span id="global-down-speed">0 B/s</span>
+      </div>
+      <div class="speed-chip up" title="Upload Speed">
+        <span class="dot"></span>
+        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="12" y1="19" x2="12" y2="5"/><polyline points="5 12 12 5 19 12"/></svg>
+        <span id="global-up-speed">0 B/s</span>
+      </div>
+    </div>
+
+    <div class="header-actions" id="header-actions" style="display:none">
+      <button type="button" class="btn-lang" id="btn-lang-toggle" title="Switch Language / 切换语言">
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg>
+        <span id="lang-label">EN</span>
+      </button>
+
+      <button class="btn btn-primary" id="btn-new-task">
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+        <span data-i18n="newTask">新建任务</span>
+      </button>
+      <div class="header-btn-group">
+        <button class="btn-icon" id="btn-resume-all" title="全部继续 / Resume All"><svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor"><polygon points="5 3 19 12 5 21"/></svg></button>
+        <button class="btn-icon" id="btn-pause-all" title="全部暂停 / Pause All"><svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="4" width="4" height="16"/><rect x="14" y="4" width="4" height="16"/></svg></button>
+        <button class="btn-icon" id="btn-purge" title="清空已完成 / Purge Stopped"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg></button>
+        <button class="btn-icon btn-icon-danger" id="nav-logout" title="退出登录 / Logout"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg></button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Login Section -->
+  <div class="login-wrapper" id="login-screen" style="display:none">
+    <div class="login-card">
+      <div class="login-header">
+        <div class="login-logo-box">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.3"><path d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/></svg>
+        </div>
+        <div>
+          <h3 class="login-title" data-i18n="loginTitle">Ariox 控制台认证</h3>
+        </div>
+      </div>
+
+      <div class="login-body">
+        <div class="login-field-group">
+          <label for="login-user" data-i18n="username">用户名</label>
+          <div class="login-input-box">
+            <svg class="input-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+            <input type="text" class="field-input login-input" id="login-user" placeholder="Username" autocomplete="username" />
+          </div>
+        </div>
+
+        <div class="login-field-group" style="margin-top: 14px;">
+          <label for="login-token" data-i18n="password">访问密码</label>
+          <div class="login-input-box">
+            <svg class="input-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+            <input type="password" class="field-input login-input" id="login-token" placeholder="••••••••" autocomplete="current-password" />
+            <button type="button" class="btn-toggle-pwd" id="btn-toggle-pwd" title="Show/Hide Password">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
+            </button>
+          </div>
+          <span class="field-hint" data-i18n="loginHint">请输入登录用户名与密码</span>
+        </div>
+
+        <div class="login-error-msg" id="login-error" style="display:none"></div>
+      </div>
+
+      <div class="login-actions">
+        <button class="btn btn-primary btn-login-submit" id="btn-login">
+          <span data-i18n="btnLogin">登录控制台</span>
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="9 18 15 12 9 6"/></svg>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Mobile Backdrop Overlay -->
+  <div class="sidebar-backdrop" id="sidebar-backdrop"></div>
+
+  <!-- Main App Layout -->
+  <div class="app-container" id="app-container" style="display:none">
+    <aside class="sidebar" id="app-sidebar">
+      <div class="sidebar-menu-group">
+        <div class="sidebar-section-label" data-i18n="navTasks">下载任务</div>
+        <a class="nav-link active" data-nav="tasks" data-filter="all">
+          <div class="nav-link-left">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/></svg>
+            <span data-i18n="filterAll">全部任务</span>
+          </div>
+          <span class="badge-count" id="badge-all">0</span>
+        </a>
+        <a class="nav-link" data-nav="tasks" data-filter="active">
+          <div class="nav-link-left">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" y1="5" x2="12" y2="19"/><polyline points="19 12 12 19 5 12"/></svg>
+            <span data-i18n="filterActive">正在下载</span>
+          </div>
+          <span class="badge-count" id="badge-active">0</span>
+        </a>
+        <a class="nav-link" data-nav="tasks" data-filter="waiting">
+          <div class="nav-link-left">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+            <span data-i18n="filterWaiting">排队等待</span>
+          </div>
+          <span class="badge-count" id="badge-waiting">0</span>
+        </a>
+        <a class="nav-link" data-nav="tasks" data-filter="stopped">
+          <div class="nav-link-left">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>
+            <span data-i18n="filterStopped">已完成 / 停止</span>
+          </div>
+          <span class="badge-count" id="badge-stopped">0</span>
+        </a>
+
+        <!-- Download Files Section -->
+        <a class="nav-link" data-nav="files" id="nav-files">
+          <div class="nav-link-left">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg>
+            <span data-i18n="navFiles">下载文件</span>
+          </div>
+          <span class="badge-count" id="badge-files">0</span>
+        </a>
+        
+        <div class="sidebar-divider"></div>
+        
+        <!-- Collapsible Settings Dropdown -->
+        <div class="sidebar-section-label" data-i18n="navSystem">系统设置</div>
+        <div class="sidebar-dropdown open" id="settings-dropdown">
+          <a class="nav-link nav-dropdown-toggle" id="toggle-settings">
+            <div class="nav-link-left">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 00.33 1.82l.06.06a2 2 0 010 2.83 2 2 0 01-2.83 0l-.06-.06a1.65 1.65 0 00-1.82-.33 1.65 1.65 0 00-1 1.51V21a2 2 0 01-4 0v-.09A1.65 1.65 0 009 19.4a1.65 1.65 0 00-1.82.33l-.06.06a2 2 0 01-2.83-2.83l.06-.06A1.65 1.65 0 004.68 15a1.65 1.65 0 00-1.51-1H3a2 2 0 010-4h.09A1.65 1.65 0 004.6 9a1.65 1.65 0 00-.33-1.82l-.06-.06a2 2 0 012.83-2.83l.06.06A1.65 1.65 0 009 4.68a1.65 1.65 0 001-1.51V3a2 2 0 014 0v.09a1.65 1.65 0 001 1.51 1.65 1.65 0 001.82-.33l.06-.06a2 2 0 012.83 2.83l-.06.06A1.65 1.65 0 0019.4 9a1.65 1.65 0 001.51 1H21a2 2 0 010 4h-.09a1.65 1.65 0 00-1.51 1z"/></svg>
+              <span data-i18n="navSettings">全局设置</span>
+            </div>
+            <svg class="dropdown-chevron" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="6 9 12 15 18 9"/></svg>
+          </a>
+          <div class="sidebar-sub-menu" id="settings-sub-menu">
+            <a class="nav-sub-link active" data-nav="settings" data-tab="engine" data-i18n="tabEngine">基础引擎</a>
+            <a class="nav-sub-link" data-nav="settings" data-tab="speed" data-i18n="tabSpeed">速度限制</a>
+            <a class="nav-sub-link" data-nav="settings" data-tab="bittorrent" data-i18n="tabBT">BitTorrent</a>
+            <a class="nav-sub-link" data-nav="settings" data-tab="network" data-i18n="tabNetwork">网络设置</a>
+            <a class="nav-sub-link" data-nav="settings" data-tab="logs" data-i18n="tabLogs">运行日志</a>
+          </div>
+        </div>
+      </div>
+    </aside>
+
+    <!-- Main Workspace -->
+    <main class="main-workspace">
+      <!-- 1. Task View -->
+      <div class="view-panel" id="view-tasks">
+        <div class="toolbar-panel">
+          <div class="search-wrap">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+            <input type="text" id="search-input" placeholder="Search tasks..." />
+          </div>
+          <div class="toolbar-stat-hint" id="task-filter-hint">显示全部任务</div>
+        </div>
+        <div class="task-grid" id="task-list"></div>
+        <div class="empty-box" id="empty-state" style="display:none">
+          <div class="empty-icon-wrap">
+            <svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+          </div>
+          <h3 data-i18n="emptyTasksTitle">暂无下载任务</h3>
+          <p data-i18n="emptyTasksDesc">点击上方「新建任务」添加 HTTP/HTTPS/磁力链接 或 上传 BT 种子文件。</p>
+        </div>
+      </div>
+
+      <!-- 2. Download Files View -->
+      <div class="view-panel" id="view-files" style="display:none">
+        <div class="page-title-row">
+          <div>
+            <h2 data-i18n="filesTitle">下载文件</h2>
+            <div class="page-subtitle" data-i18n="filesSubtitle">查看并管理已下载的文件与目录</div>
+          </div>
+        </div>
+
+        <div class="file-toolbar">
+          <div class="file-path-bar" id="file-current-path-display">
+            <svg class="file-path-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg>
+            <span id="file-current-path-text">/tmp/aria2/download</span>
+          </div>
+          <div class="file-actions-row">
+            <button type="button" class="btn btn-default" id="btn-file-up" title="Up one folder">
+              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><line x1="19" y1="12" x2="5" y2="12"/><polyline points="12 19 5 12 12 5"/></svg>
+              <span data-i18n="btnUp">返回上级</span>
+            </button>
+            <button type="button" class="btn btn-default" id="btn-file-mkdir" title="New Folder">
+              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+              <span data-i18n="btnNewFolder">新建文件夹</span>
+            </button>
+            <button type="button" class="btn btn-default" id="btn-file-refresh" title="Refresh">
+              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M23 4v6h-6"/><path d="M1 20v-6h6"/><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/></svg>
+              <span data-i18n="btnRefresh">刷新</span>
+            </button>
+          </div>
+        </div>
+
+        <div class="file-table-wrap">
+          <table class="file-table">
+            <thead>
+              <tr>
+                <th style="width:52%" data-i18n="colName">名称</th>
+                <th style="width:16%" data-i18n="colSize">大小</th>
+                <th style="width:20%" data-i18n="colTime">修改时间</th>
+                <th style="width:12%;text-align:right" data-i18n="colActions">操作</th>
+              </tr>
+            </thead>
+            <tbody id="file-table-body">
+              <!-- Rendered via JS -->
+            </tbody>
+          </table>
+        </div>
+
+        <div class="empty-box" id="file-empty-state" style="display:none">
+          <div class="empty-icon-wrap">
+            <svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg>
+          </div>
+          <h3 data-i18n="emptyFilesTitle">当前目录暂无文件</h3>
+          <p data-i18n="emptyFilesDesc">任务下载完成后产生的文件将集中保存在此目录中。</p>
+        </div>
+      </div>
+
+      <!-- 3. Settings View -->
+      <div class="view-panel" id="view-settings" style="display:none">
+        <div class="page-title-row">
+          <div>
+            <h2 id="settings-tab-title">全局设置 - 基础引擎</h2>
+            <div class="page-subtitle" id="settings-page-subtitle" data-i18n="settingsSubtitle">Modify parameters and click "Save & Apply" below to apply changes</div>
+          </div>
+          <span class="version-tag" id="set-version">aria2</span>
+        </div>
+
+        <!-- Engine Settings -->
+        <fieldset class="settings-fieldset" id="sec-engine"><legend data-i18n="secEngine">基础引擎配置</legend>
+          <div class="field-group">
+            <label data-i18n="lblDir">默认下载目录</label>
+            <input type="text" class="field-input" id="set-dir" />
+            <span class="field-hint" data-i18n="hintDir">下载文件的默认存储路径，建议挂载至 U盘/硬盘。</span>
+          </div>
+          <div class="settings-row">
+            <div class="field-group">
+              <label data-i18n="lblMaxConcurrent">最大并发下载数</label>
+              <input type="number" class="field-input" id="set-max-concurrent" min="1" max="50" />
+              <span class="field-hint" data-i18n="hintMaxConcurrent">同时运行的最大任务数上限 (默认 5)</span>
+            </div>
+            <div class="field-group">
+              <label data-i18n="lblMaxConn">单服务器最大连接数</label>
+              <input type="number" class="field-input" id="set-max-conn" min="1" max="16" />
+              <span class="field-hint" data-i18n="hintMaxConn">对同一服务器建立的并发连接数 (推荐 4-16)</span>
+            </div>
+          </div>
+          <div class="settings-row">
+            <div class="field-group">
+              <label data-i18n="lblSplit">单任务文件分片数</label>
+              <input type="number" class="field-input" id="set-split" min="1" max="128" />
+              <span class="field-hint" data-i18n="hintSplit">分片数越大下载越快，但占用更多路由器连接资源</span>
+            </div>
+            <div class="field-group">
+              <label data-i18n="lblDiskCache">磁盘写入缓存</label>
+              <input type="text" class="field-input" id="set-disk-cache" />
+              <span class="field-hint" data-i18n="hintDiskCache">内存缓存大小，如 16M (16777216) 或 32M</span>
+            </div>
+          </div>
+          <div class="settings-row">
+            <div class="field-group">
+              <label data-i18n="lblFileAlloc">文件预分配策略</label>
+              <select class="field-input field-select" id="set-file-alloc">
+                <option value="none">none (不预分配, 节省空间与启动延迟)</option>
+                <option value="prealloc">prealloc (预先分配完整空间)</option>
+                <option value="trunc">trunc (通过 ftruncate 预分配)</option>
+                <option value="falloc">falloc (快速预分配, 需要 ext4/xfs 文件系统支持)</option>
+              </select>
+            </div>
+            <div class="field-group">
+              <label data-i18n="lblMaxTries">最大重试次数</label>
+              <input type="number" class="field-input" id="set-max-tries" min="0" />
+              <span class="field-hint" data-i18n="hintMaxTries">连接超时或出错时的自动重试次数 (0 为无限重试)</span>
+            </div>
+          </div>
+        </fieldset>
+
+        <!-- Bandwidth Limits -->
+        <fieldset class="settings-fieldset" id="sec-speed" style="display:none"><legend data-i18n="secSpeed">全局带宽与速度限制</legend>
+          <div class="settings-row">
+            <div class="field-group">
+              <label data-i18n="lblMaxDlSpeed">全局下载限速</label>
+              <input type="text" class="field-input" id="set-max-dl-speed" />
+              <span class="field-hint" data-i18n="hintMaxDlSpeed">字节/秒 (例: 1M=1048576, 500K=512000, 0 为不限速)</span>
+            </div>
+            <div class="field-group">
+              <label data-i18n="lblMaxUlSpeed">全局上传限速</label>
+              <input type="text" class="field-input" id="set-max-ul-speed" />
+              <span class="field-hint" data-i18n="hintMaxUlSpeed">字节/秒 (例: 500K=512000, 0 为不限速)</span>
+            </div>
+          </div>
+        </fieldset>
+
+        <!-- BitTorrent -->
+        <fieldset class="settings-fieldset" id="sec-bittorrent" style="display:none"><legend data-i18n="secBT">BitTorrent 协议与做种设置</legend>
+          <div class="settings-row">
+            <div class="field-group">
+              <label data-i18n="lblDht">DHT 分布式网络</label>
+              <select class="field-input field-select" id="set-enable-dht">
+                <option value="true">启用 / Enabled</option>
+                <option value="false">禁用 / Disabled</option>
+              </select>
+            </div>
+            <div class="field-group">
+              <label data-i18n="lblPex">PEX 节点交换</label>
+              <select class="field-input field-select" id="set-enable-pex">
+                <option value="true">启用 / Enabled</option>
+                <option value="false">禁用 / Disabled</option>
+              </select>
+            </div>
+          </div>
+          <div class="settings-row">
+            <div class="field-group">
+              <label data-i18n="lblLpd">LPD 局域网节点发现</label>
+              <select class="field-input field-select" id="set-bt-enable-lpd">
+                <option value="true">启用 / Enabled</option>
+                <option value="false">禁用 / Disabled</option>
+              </select>
+            </div>
+            <div class="field-group">
+              <label data-i18n="lblBtPort">BT 监听端口范围</label>
+              <input type="text" class="field-input" id="set-listen-port" />
+              <span class="field-hint" data-i18n="hintBtPort">TCP 监听端口，如 6881-6999</span>
+            </div>
+          </div>
+          <div class="settings-row">
+            <div class="field-group">
+              <label data-i18n="lblBtMaxPeers">单种子最大 Peer 连接数</label>
+              <input type="number" class="field-input" id="set-bt-max-peers" />
+            </div>
+            <div class="field-group">
+              <label data-i18n="lblBtCrypto">强制加密传输</label>
+              <select class="field-input field-select" id="set-bt-force-encryption">
+                <option value="false">否 / No</option>
+                <option value="true">是 / Yes</option>
+              </select>
+            </div>
+          </div>
+          <div class="settings-row">
+            <div class="field-group">
+              <label data-i18n="lblSeedRatio">自动做种分享比率</label>
+              <input type="text" class="field-input" id="set-seed-ratio" />
+              <span class="field-hint" data-i18n="hintSeedRatio">达到指定分享率后自动停止做种 (例: 1.0)</span>
+            </div>
+            <div class="field-group">
+              <label data-i18n="lblSeedTime">做种持续时间 (分钟)</label>
+              <input type="text" class="field-input" id="set-seed-time" />
+              <span class="field-hint" data-i18n="hintSeedTime">留空表示无时间限制</span>
+            </div>
+          </div>
+          <div class="field-group">
+            <label data-i18n="lblTracker">自定义 BT Tracker 服务器列表 (每行一条 URL)</label>
+            <textarea class="field-textarea" id="set-bt-tracker" rows="4" placeholder="http://tracker...&#10;udp://tracker..."></textarea>
+          </div>
+        </fieldset>
+
+        <!-- Network Settings -->
+        <fieldset class="settings-fieldset" id="sec-network" style="display:none"><legend data-i18n="secNetwork">网络协议与代理设置</legend>
+          <div class="settings-row">
+            <div class="field-group">
+              <label>User-Agent</label>
+              <input type="text" class="field-input" id="set-user-agent" />
+            </div>
+            <div class="field-group">
+              <label data-i18n="lblProxy">全局 HTTP/SOCKS5 代理</label>
+              <input type="text" class="field-input" id="set-all-proxy" placeholder="http://192.168.1.1:7890" />
+            </div>
+          </div>
+          <div class="settings-row">
+            <div class="field-group">
+              <label data-i18n="lblTimeout">连接超时时间 (秒)</label>
+              <input type="number" class="field-input" id="set-connect-timeout" />
+            </div>
+            <div class="field-group">
+              <label data-i18n="lblIpv6">禁用 IPv6</label>
+              <select class="field-input field-select" id="set-disable-ipv6">
+                <option value="false">否 / No</option>
+                <option value="true">是 / Yes</option>
+              </select>
+            </div>
+          </div>
+        </fieldset>
+
+        <!-- Engine Logs -->
+        <fieldset class="settings-fieldset log-fieldset-card" id="sec-logs" style="display:none">
+          <legend data-i18n="secLogs">Ariox 运行与引擎日志</legend>
+
+          <div class="log-card-toolbar">
+            <div class="log-card-search-row">
+              <div class="log-search-box">
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+                <input type="text" id="log-text-filter" placeholder="Filter logs (e.g. NOTICE, ERROR)..." />
+              </div>
+              <label class="log-chk-label">
+                <input type="checkbox" id="log-text-invert" />
+                <span data-i18n="chkInvert">排除搜索词</span>
+              </label>
+              <label class="log-chk-label" title="Auto scroll to bottom">
+                <input type="checkbox" id="log-auto-scroll" checked />
+                <span data-i18n="chkAutoScroll">自动滚动</span>
+              </label>
+              <label class="log-chk-label" title="Auto refresh">
+                <input type="checkbox" id="log-auto-refresh" checked />
+                <span data-i18n="chkAutoRefresh">自动刷新 (1.5s)</span>
+              </label>
+              <div class="log-limit-box">
+                <span data-i18n="lblRows">行数:</span>
+                <input type="number" id="log-max-rows" value="500" min="50" max="5000" />
+              </div>
+            </div>
+
+            <div class="log-card-btn-row">
+              <button type="button" class="btn btn-default" id="btn-refresh-logs" title="Refresh">
+                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M23 4v6h-6"/><path d="M1 20v-6h6"/><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/></svg>
+                <span data-i18n="btnRefresh">刷新</span>
+              </button>
+              <button type="button" class="btn btn-default" id="btn-copy-syslog" title="Copy to clipboard">
+                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+                <span data-i18n="btnCopy">复制</span>
+              </button>
+              <button type="button" class="btn btn-default" id="btn-clear-syslog" title="Clear log">
+                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>
+                <span data-i18n="btnClear">清空</span>
+              </button>
+              <button type="button" class="btn btn-default" id="btn-scroll-bottom" title="Scroll to bottom">
+                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 12 15 18 9"/></svg>
+                <span data-i18n="btnBottom">底部</span>
+              </button>
+            </div>
+          </div>
+
+          <div class="log-terminal-wrap">
+            <textarea id="syslog-view" class="openwrt-syslog-textarea" readonly wrap="off" placeholder="Reading Ariox engine logs..."></textarea>
+          </div>
+
+          <div class="log-card-footer">
+            <button type="button" class="btn btn-default btn-xs" id="btn-scroll-top">
+              <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="18 15 12 9 6 15"/></svg>
+              <span data-i18n="btnTop">返回顶部</span>
+            </button>
+            <span class="log-footer-path" id="log-status-hint">日志存储: /var/log/aria2.log</span>
+          </div>
+        </fieldset>
+
+        <!-- Bottom Action Bar (Right-Aligned) -->
+        <div class="settings-page-actions" id="settings-action-bar">
+          <span class="save-status" id="save-status" style="margin-right:auto"></span>
+          <button class="btn btn-default" id="btn-reset-settings" data-i18n="btnReset">重置参数</button>
+          <button class="btn btn-positive" id="btn-save-settings">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg>
+            <span data-i18n="btnSave">保存 &amp; 应用</span>
+          </button>
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <!-- Rename Modal -->
+  <div class="modal-layer" id="modal-file-rename" onclick="if(event.target===this)this.classList.remove('show')">
+    <div class="modal-box" style="max-width:440px">
+      <div class="modal-title-row">
+        <h2 data-i18n="renameTitle">重命名文件</h2>
+        <button class="modal-close-btn" onclick="document.getElementById('modal-file-rename').classList.remove('show')">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+        </button>
+      </div>
+      <div class="field-group">
+        <label data-i18n="lblOldName">原文件名</label>
+        <input type="text" class="field-input" id="rename-old-name" disabled style="background:#f1f5f9" />
+      </div>
+      <div class="field-group" style="margin-top:12px">
+        <label data-i18n="lblNewName">新文件名</label>
+        <input type="text" class="field-input" id="rename-new-name" placeholder="Enter new filename" />
+      </div>
+      <div class="modal-btn-row">
+        <button class="btn btn-default" onclick="document.getElementById('modal-file-rename').classList.remove('show')" data-i18n="btnCancel">取消</button>
+        <button class="btn btn-primary" id="btn-submit-rename" data-i18n="btnConfirm">确认修改</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- New Folder Modal -->
+  <div class="modal-layer" id="modal-file-mkdir" onclick="if(event.target===this)this.classList.remove('show')">
+    <div class="modal-box" style="max-width:440px">
+      <div class="modal-title-row">
+        <h2 data-i18n="mkdirTitle">新建文件夹</h2>
+        <button class="modal-close-btn" onclick="document.getElementById('modal-file-mkdir').classList.remove('show')">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+        </button>
+      </div>
+      <div class="field-group">
+        <label data-i18n="lblFolderName">文件夹名称</label>
+        <input type="text" class="field-input" id="mkdir-name" placeholder="e.g. videos, music" />
+      </div>
+      <div class="modal-btn-row">
+        <button class="btn btn-default" onclick="document.getElementById('modal-file-mkdir').classList.remove('show')" data-i18n="btnCancel">取消</button>
+        <button class="btn btn-primary" id="btn-submit-mkdir" data-i18n="btnCreate">创建</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- New Task Modal -->
+  <div class="modal-layer" id="modal-new-task" onclick="if(event.target===this)this.classList.remove('show')">
+    <div class="modal-box" style="max-width:540px">
+      <div class="modal-title-row">
+        <h2 data-i18n="newTaskTitle">新建下载任务</h2>
+        <button class="modal-close-btn" onclick="document.getElementById('modal-new-task').classList.remove('show')">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+        </button>
+      </div>
+      <div class="field-group">
+        <label data-i18n="lblDownloadUrls">下载链接 (每行一条 HTTP / HTTPS / 磁力链接 Magnet / FTP)</label>
+        <textarea class="field-textarea" id="task-urls" placeholder="http://...&#10;magnet:?xt=urn:btih:..."></textarea>
+      </div>
+      <div class="field-group">
+        <label data-i18n="lblTorrentUpload">或上传 .torrent / .metalink 文件</label>
+        <input type="file" id="torrent-file-input" style="display:none" accept=".torrent,.metalink" multiple />
+        <div class="drop-area" id="torrent-dropzone">
+          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+          <div data-i18n="dropzoneHint">点击选择 或 拖拽种子文件至此</div>
+        </div>
+      </div>
+      <div class="field-group">
+        <label data-i18n="lblCustomDir">自定义保存路径 (可选, 留空使用全局默认目录)</label>
+        <input type="text" class="field-input" id="task-dir" placeholder="/tmp/aria2/download" />
+      </div>
+      <div class="modal-btn-row">
+        <button class="btn btn-default" onclick="document.getElementById('modal-new-task').classList.remove('show')" data-i18n="btnCancel">取消</button>
+        <button class="btn btn-primary" id="btn-submit-task" data-i18n="btnStartDownload">开始下载</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Task Detail Modal -->
+  <div class="modal-layer" id="modal-detail" onclick="if(event.target===this)this.classList.remove('show')">
+    <div class="modal-box" style="max-width:700px;max-height:85vh;overflow-y:auto">
+      <div class="modal-title-row">
+        <h2 data-i18n="taskDetailTitle">任务详情</h2>
+        <button class="modal-close-btn" onclick="document.getElementById('modal-detail').classList.remove('show')">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+        </button>
+      </div>
+      <div id="detail-content"></div>
+    </div>
+  </div>
+
+  <script src="./js/app.js?v=3.9"></script>
+</body>
 </html>

@@ -1,0 +1,186 @@
+#!/bin/sh
+# Dedicated Ariox Web File System Controller with Strict Security Hardening
+
+printf "Content-Type: application/json; charset=UTF-8\r\n"
+printf "Access-Control-Allow-Origin: *\r\n"
+
+LOG_FILE="/var/log/aria2.log"
+BASE_DIR=$(uci -q get aria2.main.dir 2>/dev/null)
+[ -z "$BASE_DIR" ] && BASE_DIR="/mnt/emmc0/download"
+
+SECRET=$(uci -q get aria2.main.rpc_secret 2>/dev/null)
+
+action="list"
+path=""
+new_name=""
+name=""
+token=""
+
+# Read POST body if available
+if [ "$REQUEST_METHOD" = "POST" ] && [ -n "$CONTENT_LENGTH" ] && [ "$CONTENT_LENGTH" -gt 0 ] 2>/dev/null; then
+    read -r -n "$CONTENT_LENGTH" post_data 2>/dev/null || read -r post_data 2>/dev/null
+    QUERY_STRING="$post_data&$QUERY_STRING"
+fi
+
+# Parse query string
+for param in $(echo "$QUERY_STRING" | tr '&' ' '); do
+    k=$(echo "${param%%=*}" | tr 'A-Z' 'a-z')
+    v="${param#*=}"
+    
+    case "$k" in
+        action)   action="$v" ;;
+        path)     path=$(printf '%b' "${v//%/\\x}" 2>/dev/null || echo "$v") ;;
+        new_name) new_name=$(printf '%b' "${v//%/\\x}" 2>/dev/null || echo "$v") ;;
+        name)     name=$(printf '%b' "${v//%/\\x}" 2>/dev/null || echo "$v") ;;
+        token)    token=$(printf '%b' "${v//%/\\x}" 2>/dev/null || echo "$v") ;;
+    esac
+done
+
+# Extract Authorization Header Bearer token if not in query
+if [ -z "$token" ] && [ -n "$HTTP_AUTHORIZATION" ]; then
+    token=$(echo "$HTTP_AUTHORIZATION" | sed -E 's/^[Bb]earer[[:space:]]+//')
+fi
+
+# 1. Security Check: Token Authentication
+if [ -n "$SECRET" ]; then
+    if [ "$token" != "$SECRET" ]; then
+        now=$(date '+%Y-%m-%d %H:%M:%S')
+        printf "%s [ARIOX-WEB] [SECURITY-ALERT] Unauthorized file API request rejected from %s\n" "$now" "${REMOTE_ADDR:-unknown}" >> "$LOG_FILE" 2>/dev/null
+        printf "Status: 401 Unauthorized\r\n\r\n"
+        echo '{"success":false,"error":"Unauthorized: Invalid or missing token"}'
+        exit 0
+    fi
+fi
+
+printf "\r\n"
+
+# 2. Security Check: Path Traversal Sanitization
+clean_path="${path:-$BASE_DIR}"
+# Remove all .. relative traversal patterns
+clean_path=$(echo "$clean_path" | sed -E 's/\.\.+//g; s/\/+/\//g')
+
+# Ensure target stays strictly inside /mnt, /media, /data, /tmp/aria2
+case "$clean_path" in
+    /mnt/*|/media/*|/data/*|/tmp/aria2/*) target_path="$clean_path" ;;
+    *) target_path="$BASE_DIR" ;;
+esac
+
+# Sanitize single filename arguments (disallow slashes, dots at start)
+clean_new_name=$(echo "$new_name" | sed -E 's/[/\\]//g; s/^\.+//')
+clean_mkdir_name=$(echo "$name" | sed -E 's/[/\\]//g; s/^\.+//')
+
+# Action: Rename
+if [ "$action" = "rename" ]; then
+    if [ -z "$target_path" ] || [ -z "$clean_new_name" ] || [ ! -e "$target_path" ]; then
+        echo '{"success":false,"error":"Missing file path or new filename"}'
+        exit 0
+    fi
+
+    dir_name=$(dirname "$target_path")
+    dest_path="$dir_name/$clean_new_name"
+
+    if [ -e "$dest_path" ]; then
+        echo '{"success":false,"error":"Target filename already exists"}'
+        exit 0
+    fi
+
+    if mv "$target_path" "$dest_path" 2>/dev/null; then
+        now=$(date '+%Y-%m-%d %H:%M:%S')
+        printf "%s [ARIOX-WEB] [FILE-RENAME] %s -> %s\n" "$now" "$(basename "$target_path")" "$clean_new_name" >> "$LOG_FILE" 2>/dev/null
+        echo '{"success":true}'
+    else
+        echo '{"success":false,"error":"Rename failed, please check file permissions"}'
+    fi
+    exit 0
+fi
+
+# Action: Delete
+if [ "$action" = "delete" ]; then
+    if [ -z "$target_path" ] || [ "$target_path" = "/" ] || [ ! -e "$target_path" ]; then
+        echo '{"success":false,"error":"Invalid deletion path"}'
+        exit 0
+    fi
+
+    if rm -rf "$target_path" 2>/dev/null; then
+        now=$(date '+%Y-%m-%d %H:%M:%S')
+        printf "%s [ARIOX-WEB] [FILE-DELETE] %s\n" "$now" "$target_path" >> "$LOG_FILE" 2>/dev/null
+        echo '{"success":true}'
+    else
+        echo '{"success":false,"error":"Delete failed, please check file permissions"}'
+    fi
+    exit 0
+fi
+
+# Action: Mkdir
+if [ "$action" = "mkdir" ]; then
+    new_folder="${clean_mkdir_name:-$clean_new_name}"
+    if [ -z "$new_folder" ]; then
+        echo '{"success":false,"error":"Folder name cannot be empty"}'
+        exit 0
+    fi
+
+    mkdir_path="$target_path/$new_folder"
+    if mkdir -p "$mkdir_path" 2>/dev/null; then
+        now=$(date '+%Y-%m-%d %H:%M:%S')
+        printf "%s [ARIOX-WEB] [FILE-MKDIR] %s\n" "$now" "$new_folder" >> "$LOG_FILE" 2>/dev/null
+        echo '{"success":true}'
+    else
+        echo '{"success":false,"error":"Failed to create folder"}'
+    fi
+    exit 0
+fi
+
+# Action: List Files
+if [ ! -d "$target_path" ]; then
+    mkdir -p "$target_path" 2>/dev/null
+    if [ ! -d "$target_path" ]; then
+        echo '{"success":false,"error":"Target directory does not exist"}'
+        exit 0
+    fi
+fi
+
+# Output JSON file list using ls and awk
+ls -la --time-style='+%Y-%m-%d %H:%M:%S' "$target_path" 2>/dev/null | awk -v base_dir="$BASE_DIR" -v cur_path="$target_path" '
+BEGIN {
+    printf "{\"success\":true,\"base_dir\":\"%s\",\"current_path\":\"%s\",\"files\":[", base_dir, cur_path;
+    first = 1;
+}
+NR > 3 {
+    if ($1 == "total") next;
+    
+    is_dir = (substr($1, 1, 1) == "d") ? 1 : 0;
+    size = $5;
+    mtime = $6 " " $7;
+    
+    fname = $8;
+    for (i = 9; i <= NF; i++) {
+        fname = fname " " $i;
+    }
+    
+    if (fname == "." || fname == "..") next;
+    
+    ext = "";
+    n = split(fname, arr, ".");
+    if (n > 1 && !is_dir) {
+        ext = tolower(arr[n]);
+    }
+    
+    gsub(/\\/, "\\\\", fname);
+    gsub(/"/, "\\\"", fname);
+    
+    fpath = cur_path "/" fname;
+    gsub(/\/+/, "/", fpath);
+    gsub(/\\/, "\\\\", fpath);
+    gsub(/"/, "\\\"", fpath);
+
+    if (!first) {
+        printf ",";
+    }
+    printf "\n  {\"name\":\"%s\",\"path\":\"%s\",\"size\":%s,\"mtime\":\"%s\",\"is_dir\":%s,\"ext\":\"%s\"}", 
+           fname, fpath, size, mtime, (is_dir ? "true" : "false"), ext;
+    first = 0;
+}
+END {
+    printf "\n]}\n";
+}'
+

@@ -5,10 +5,9 @@
 'require poll';
 'require rpc';
 'require tools.widgets as widgets';
+'require uci';
 'require ui';
 'require view';
-
-var CBIAria2Status, CBIRpcSecret, CBIRpcUrl;
 
 const callServiceList = rpc.declare({
 	object: 'service',
@@ -23,723 +22,502 @@ const callServiceList = rpc.declare({
 	}
 });
 
-CBIAria2Status = form.DummyValue.extend({
-	renderWidget: function() {
-		var extra = ['instances', 'aria2.main'];
-		var node = E('div', {}, E('p', {}, E('em', {}, _('Collecting data...'))));
-		poll.add(function() {
-			return Promise.all([
-				callServiceList('aria2', extra),
-				getWebFrontInstalled(),
-				L.resolveDefault(fs.stat(L.uci.get('aria2', 'main', 'dir')), null)
-			]).then(function(res) {
-				var serviceData = res[0];
-				var installed = res[1];
-				var dirStat = res[2];
+function parseAvailablePartitions(dfOutput) {
+	var lines = (dfOutput || '').trim().split('\n');
+	var partitions = [];
+	var minBlocks = 4 * 1024 * 1024; // 4GB in 1K blocks (4194304 KB)
+	var excludedMounts = ['/rom', '/tmp', '/overlay', '/', '/dev', '/sys', '/proc', '/run', '/var'];
 
-				var isRunning = serviceData && serviceData.running;
-				var dirExists = dirStat && dirStat.type === 'directory';
+	for (var i = 1; i < lines.length; i++) {
+		var line = lines[i].trim();
+		if (!line) continue;
+		var parts = line.split(/\s+/);
+		if (parts.length < 6) continue;
 
-				var statusText = isRunning ? _('The Ariox service is running.') : _('The Ariox service is not running.');
-				if (!isRunning && !dirExists) {
-					statusText += ' ' + _('Error: Download directory does not exist or is not mounted!');
+		var fsName = parts[0];
+		var total1k = parseInt(parts[1], 10) || 0;
+		var avail1k = parseInt(parts[3], 10) || 0;
+		var mountPoint = parts[5];
+
+		// Exclude OpenWrt system mounts and pseudo-filesystems
+		if (excludedMounts.indexOf(mountPoint) !== -1 || 
+		    mountPoint.startsWith('/tmp') || 
+		    mountPoint.startsWith('/sys') || 
+		    mountPoint.startsWith('/proc') || 
+		    mountPoint.startsWith('/dev')) {
+			continue;
+		}
+		if (fsName.startsWith('overlay') || fsName.startsWith('tmpfs') || fsName === 'none' || fsName.startsWith('devpts')) {
+			continue;
+		}
+
+		// Must be at least 4GB (4194304 KB)
+		if (total1k >= minBlocks) {
+			var totalGB = (total1k / (1024 * 1024)).toFixed(1);
+			var availGB = (avail1k / (1024 * 1024)).toFixed(1);
+			var devBasename = fsName.split('/').pop();
+			var targetDir = mountPoint.replace(/\/+$/, '') + '/download';
+
+			var typeTag = 'Storage';
+			var pri = 4;
+			if (mountPoint.indexOf('hdd') !== -1 || devBasename.indexOf('nvme') !== -1) {
+				typeTag = 'HDD';
+				pri = 1;
+			} else if (mountPoint.indexOf('udisk') !== -1) {
+				typeTag = 'U-Disk';
+				pri = 2;
+			} else if (mountPoint.indexOf('emmc') !== -1 || devBasename.indexOf('mmcblk') !== -1) {
+				typeTag = 'EMMC';
+				pri = 3;
+			} else if (devBasename.indexOf('sd') !== -1) {
+				typeTag = 'HDD';
+				pri = 1;
+			}
+
+			partitions.push({
+				fs: fsName,
+				dev: devBasename,
+				mount: mountPoint,
+				targetDir: targetDir,
+				total1k: total1k,
+				avail1k: avail1k,
+				totalGB: totalGB,
+				availGB: availGB,
+				typeTag: typeTag,
+				priority: pri,
+				attrLabel: '(' + _('%s GB free / %s GB · %s').format(availGB, totalGB, typeTag) + ')'
+			});
+		}
+	}
+
+	// Sort priority: SATA/NVMe HDD (1) > USB Drive (2) > EMMC (3); capacity descending within same priority
+	partitions.sort(function(a, b) {
+		if (a.priority !== b.priority) {
+			return a.priority - b.priority;
+		}
+		return b.total1k - a.total1k;
+	});
+
+	return partitions;
+}
+
+// Interactive Service Status & Direct Start/Stop Button (No Checkbox)
+var CBIArioxStatusControl = form.DummyValue.extend({
+	renderWidget: function(section_id, option_index, cfgvalue) {
+		var container = E('div', {
+			'id': 'ariox_service_control_box',
+			'style': 'display: inline-flex; align-items: center; flex-wrap: wrap; gap: 10px; margin: 0; padding: 0; text-align: left;'
+		}, [
+			E('em', {}, _('Collecting data...'))
+		]);
+
+		var isRunningState = false;
+		var isBusy = false;
+
+		function updateDom(isRunning) {
+			isRunningState = isRunning;
+
+			var webPort = uci.get('aria2', 'main', 'web_port') || '6880';
+			var secret = uci.get('aria2', 'main', 'rpc_secret') || '';
+			var sysLang = uci.get('luci', 'main', 'lang') || (L.env && L.env.lang) || 'auto';
+
+			var queryParams = [];
+			if (secret) queryParams.push('token=' + encodeURIComponent(secret));
+			if (sysLang) queryParams.push('lang=' + encodeURIComponent(sysLang));
+
+			var webUrl = 'http://' + window.location.hostname + ':' + webPort + '/' + (queryParams.length > 0 ? ('?' + queryParams.join('&')) : '');
+
+			var statusText = E('span', {
+				'style': 'font-weight: bold; font-style: italic; font-size: 14px; margin-right: 6px; ' +
+				         (isRunning ? 'color: #008000;' : 'color: #cc0000;')
+			}, isRunning ? _('Ariox RUNNING') : _('Ariox NOT RUNNING'));
+
+			var toggleBtn = E('button', {
+				'id': 'btn_toggle_ariox_service',
+				'class': 'btn cbi-button ' + (isRunning ? 'cbi-button-reset' : 'cbi-button-action'),
+				'type': 'button',
+				'style': 'margin: 0;',
+				'disabled': isBusy ? true : null
+			}, isRunning ? _('Stop Service') : _('Start Service'));
+
+			var openBtn = isRunning ? E('a', {
+				'class': 'btn cbi-button cbi-button-action',
+				'href': webUrl,
+				'target': '_blank',
+				'rel': 'noreferrer',
+				'style': 'text-decoration: none; display: inline-flex; align-items: center;'
+			}, _('Open Web Interface')) : E('button', {
+				'class': 'btn cbi-button cbi-button-action',
+				'type': 'button',
+				'disabled': true
+			}, _('Open Web Interface'));
+
+			dom.content(container, [statusText, toggleBtn, openBtn]);
+		}
+
+		container.addEventListener('click', function(ev) {
+			var btn = ev.target.closest('#btn_toggle_ariox_service');
+			if (!btn || isBusy) return;
+			ev.preventDefault();
+
+			isBusy = true;
+			var targetAction = isRunningState ? 'stop' : 'start';
+			var modalTitle = isRunningState ? _('Stopping Ariox Service') : _('Starting Ariox Service');
+
+			var secondsLeft = 3;
+			var progressText = E('p', {}, _('Applying service configuration (%ds)...').format(secondsLeft));
+			var modalBody = [
+				E('p', { 'class': 'spinning' }, _('Please wait while Ariox service is being updated...')),
+				progressText
+			];
+
+			ui.showModal(modalTitle, modalBody);
+
+			var countdownTimer = window.setInterval(function() {
+				secondsLeft--;
+				if (secondsLeft > 0) {
+					dom.content(progressText, _('Applying service configuration (%ds)...').format(secondsLeft));
 				}
+			}, 1000);
 
-				var statusEl = E('div', { 'style': 'margin-bottom: 10px;' }, 
-					E('em', {}, 
-						E('span', { 'style': isRunning ? 'color:green;' : 'color:red;' }, 
-							E('strong', {}, statusText)
-						)
-					)
-				);
+			var execPromise = fs.exec('/usr/bin/ariox-service', [targetAction]);
+			var delayPromise = new Promise(function(resolve) {
+				window.setTimeout(resolve, 3000);
+			});
 
-				var btns = [];
-				for (var i in installed) {
-					var btnOpts = {
-						'class': 'btn cbi-button cbi-button-apply',
-						'click': openWebInterface.bind(this, i)
-					};
-					if (!isRunning) {
-						btnOpts.disabled = true;
-					}
-					btns.push(E('button', btnOpts, _('Ariox Management Page')));
-				}
-				var btnEl = btns.length > 0 ? E('div', btns) : null;
+			Promise.all([execPromise, delayPromise]).then(function(resArray) {
+				window.clearInterval(countdownTimer);
+				ui.hideModal();
+				isBusy = false;
 
-				dom.content(node, btnEl ? [statusEl, btnEl] : [statusEl]);
+				var execRes = resArray[0] || {};
+				var result = {};
+				try {
+					result = JSON.parse((execRes.stdout || '').trim());
+				} catch(e) {}
+
+				var finalRunning = (result.running !== undefined) ? result.running : (targetAction === 'start');
+				updateDom(finalRunning);
+			}).catch(function(err) {
+				window.clearInterval(countdownTimer);
+				ui.hideModal();
+				isBusy = false;
+				callServiceList('aria2', ['instances', 'aria2.main']).then(function(sd) {
+					updateDom(!!(sd && sd.running));
+				});
 			});
 		});
-		return node;
-	}
-});
 
-CBIRpcSecret = form.Value.extend({
-	renderWidget: function(section_id, option_index, cfgvalue) {
-		var node = this.super('renderWidget', [section_id, option_index, cfgvalue]);
-		dom.append(node, [
-			E('br'),
-			E('span', { 'class': 'control-group' },
-				E('button', {
-					'class': 'btn cbi-button cbi-button-neutral',
-					'click': this.clickFn.bind(this, section_id)
-				}, this.btnTitle)
-			)
-		]);
-		return node;
-	}
-});
-
-CBIRpcUrl = form.DummyValue.extend({
-	renderWidget: function(section_id, option_index, cfgvalue) {
-		var inputEl = E('input', {
-			'type': 'text',
-			'class': 'cbi-input-text',
-			'readonly': 'readonly'
+		callServiceList('aria2', ['instances', 'aria2.main']).then(function(serviceData) {
+			updateDom(!!(serviceData && serviceData.running));
+		}).catch(function() {
+			updateDom(false);
 		});
-		return E('div', { 'class': 'cbi-value-field' }, [
-			inputEl,
-			E('button', {
-				'class': 'btn cbi-button',
-				'style': 'margin-left:5px;',
-				'click': function(ev) {
-					inputEl.select();
-					if (navigator.clipboard && navigator.clipboard.writeText) {
-						navigator.clipboard.writeText(inputEl.value).then(function() {
-							ui.addNotification(null, E('p', _('JSON-RPC URL copied to clipboard.')), 'info');
-						}).catch(function() {
-							document.execCommand('copy');
-						});
-					} else {
-						document.execCommand('copy');
-					}
+
+		poll.add(function() {
+			if (!isBusy) {
+				return callServiceList('aria2', ['instances', 'aria2.main']).then(function(serviceData) {
+					if (!isBusy) updateDom(!!(serviceData && serviceData.running));
+				});
+			}
+		});
+
+		return container;
+	}
+});
+
+// Interactive Firewall Port Control Button with Countdown Modal
+var CBIFirewallPortControl = form.DummyValue.extend({
+	renderWidget: function(section_id, option_index, cfgvalue) {
+		var container = E('div', {
+			'id': 'ariox_firewall_control_box',
+			'style': 'display: inline-flex; align-items: center; gap: 12px; margin: 0; padding: 0; text-align: left;'
+		});
+
+		var currentState = {
+			open: (window._ariox_init_firewall && window._ariox_init_firewall.open) || false,
+			port: (window._ariox_init_firewall && window._ariox_init_firewall.port) || uci.get('aria2', 'main', 'web_port') || '6880',
+			busy: false
+		};
+
+		function updateDom() {
+			var isOpen = !!currentState.open;
+			var port = currentState.port;
+
+			var btn = E('button', {
+				'id': 'btn_toggle_ariox_firewall',
+				'class': 'btn cbi-button ' + (isOpen ? 'cbi-button-reset' : 'cbi-button-action'),
+				'type': 'button',
+				'style': 'margin: 0;',
+				'disabled': currentState.busy ? true : null
+			}, isOpen ? _('Close Firewall Port') : _('Open Firewall Port'));
+
+			var statusColor = isOpen ? '#d97706' : '#008000';
+			var statusMsg = isOpen ? _('(WAN port %s is open)').format(port) : _('(Current: LAN only, port %s closed)').format(port);
+
+			var txt = E('span', {
+				'style': 'color: ' + statusColor + '; font-size: 13px; font-weight: 500;'
+			}, statusMsg);
+
+			dom.content(container, [btn, txt]);
+		}
+
+		container.addEventListener('click', function(ev) {
+			var btn = ev.target.closest('#btn_toggle_ariox_firewall');
+			if (!btn || currentState.busy) return;
+			ev.preventDefault();
+
+			currentState.busy = true;
+
+			var portInput = document.getElementById('widget.cbid.aria2.main.web_port') ||
+			                document.querySelector('#cbid\\\\.aria2\\\\.main\\\\.web_port input') ||
+			                document.querySelector('input[name="cbid.aria2.main.web_port"]');
+			var currentPort = (portInput && portInput.value && String(portInput.value).trim()) ? String(portInput.value).trim() : (currentState.port || '6880');
+			var targetAction = currentState.open ? 'close' : 'open';
+
+			var secondsLeft = 3;
+			var progressText = E('p', {}, _('Reloading firewall and applying network changes (%ds)...').format(secondsLeft));
+			var modalBody = [
+				E('p', { 'class': 'spinning' }, _('Please wait while firewall configuration is being applied...')),
+				progressText
+			];
+
+			ui.showModal(_('Applying Firewall Configuration'), modalBody);
+
+			var countdownTimer = window.setInterval(function() {
+				secondsLeft--;
+				if (secondsLeft > 0) {
+					dom.content(progressText, _('Reloading firewall and applying network changes (%ds)...').format(secondsLeft));
 				}
-			}, _('Copy'))
+			}, 1000);
+
+			var execPromise = fs.exec('/usr/bin/ariox-firewall', [targetAction, currentPort]);
+			var delayPromise = new Promise(function(resolve) {
+				window.setTimeout(resolve, 3000);
+			});
+
+			Promise.all([execPromise, delayPromise]).then(function(resArray) {
+				window.clearInterval(countdownTimer);
+				ui.hideModal();
+
+				var execRes = resArray[0] || {};
+				var result = {};
+				try {
+					result = JSON.parse((execRes.stdout || '').trim());
+				} catch(e) {}
+
+				currentState.open = (result.open !== undefined) ? result.open : (targetAction === 'open');
+				currentState.port = result.port || currentPort;
+				currentState.busy = false;
+
+				updateDom();
+			}).catch(function(err) {
+				window.clearInterval(countdownTimer);
+				ui.hideModal();
+				currentState.busy = false;
+				updateDom();
+			});
+		});
+
+		updateDom();
+		return container;
+	}
+});
+
+// Download Directory Custom Component: Clean Path in Select + Inline Attribute Label Behind
+var CBIDownloadDirectory = form.ListValue.extend({
+	renderWidget: function(section_id, option_index, cfgvalue) {
+		var selectNode = form.ListValue.prototype.renderWidget.apply(this, arguments);
+
+		var attrMap = this.attrMap || {};
+		var currentVal = cfgvalue || uci.get('aria2', section_id, 'dir') || '';
+		var initialAttr = attrMap[currentVal] || '';
+
+		var badgeNode = E('span', {
+			'id': 'ariox_dir_attr_badge',
+			'style': 'margin-left: 8px;'
+		}, initialAttr);
+
+		// Listen to change event on the select box
+		selectNode.addEventListener('change', function(ev) {
+			var val = ev.target.value;
+			dom.content(badgeNode, attrMap[val] || '');
+		});
+
+		return E('div', { 'style': 'display: inline-flex; align-items: center; flex-wrap: wrap; gap: 8px; margin: 0; padding: 0;' }, [
+			selectNode,
+			badgeNode
 		]);
 	}
 });
 
 var CBIAria2Log = form.DummyValue.extend({
 	render: function(section_id, option_index, cfgvalue) {
-		var container = E('div', { 'id': 'log_textarea', 'style': 'padding: 10px; text-align: left;' },
-			E('img', {
-				'src': L.resource('icons/loading.svg'),
-				'alt': _('Loading'),
-				'style': 'vertical-align:middle'
-			}, _('Collecting data...'))
-		);
+		var container = E('div', { 'id': 'log_textarea', 'style': 'padding: 10px 0; text-align: left; width: 100%;' });
 
-		L.require('tools.views').then(function(views) {
-			var logBoxClass = views.LogreadBox('aria2', _('Aria2 Log'));
-			var logBox = Object.create(logBoxClass.prototype);
-			
-			Promise.resolve(logBox.load()).then(function(loglines) {
-				var node = logBox.render(loglines);
-				dom.content(container, node);
-				
-				var style = E('style', {},
-					'#syslog { width: 100% !important; min-width: 100% !important; max-width: 100% !important; box-sizing: border-box; } ' +
-					'#content_syslog > div:nth-child(2) { display: none !important; }'
-				);
-				dom.append(container, style);
-			}).catch(function(err) {
-				dom.content(container, E('p', {}, _('Unable to load log data: %s').format(err.message)));
-			});
+		var filterInput = E('input', { 'type': 'text', 'class': 'cbi-input-text', 'style': 'width: 220px; margin-right: 10px;', 'placeholder': _('Filter keywords...') });
+		var scrollDownBtn = E('button', { 'class': 'cbi-button cbi-button-neutral', 'type': 'button', 'style': 'margin-right: 8px;' }, _('Scroll to Bottom'));
+		var scrollUpBtn = E('button', { 'class': 'cbi-button cbi-button-neutral', 'type': 'button' }, _('Scroll to Top'));
+		var clearBtn = E('button', { 'class': 'cbi-button cbi-button-reset', 'type': 'button', 'style': 'margin-right: 8px;' }, _('Clear Log'));
+
+		var textarea = E('textarea', {
+			'id': 'aria2_syslog',
+			'style': 'width: 100%; min-height: 420px; font-family: monospace; font-size: 12px; line-height: 1.5; background: #ffffff; border: 1px solid #d8e2ea; border-radius: 4px; padding: 8px 12px; margin: 10px 0; box-sizing: border-box; resize: vertical;',
+			'readonly': 'readonly',
+			'wrap': 'off'
 		});
+
+		scrollDownBtn.addEventListener('click', function() { textarea.scrollTop = textarea.scrollHeight; });
+		scrollUpBtn.addEventListener('click', function() { textarea.scrollTop = 0; });
+
+		function loadLogContent() {
+			fs.read_direct('/var/log/aria2.log').then(function(content) {
+				var filter = filterInput.value.trim().toLowerCase();
+				var lines = (content || '').trim().split('\n');
+				if (filter) {
+					lines = lines.filter(function(l) { return l.toLowerCase().indexOf(filter) !== -1; });
+				}
+				textarea.value = lines.length > 0 ? lines.join('\n') : _('No log entries recorded.');
+			}).catch(function(err) {
+				textarea.value = _('No log file or entries (/var/log/aria2.log)');
+			});
+		}
+
+		clearBtn.addEventListener('click', function() {
+			if (confirm(_('Are you sure you want to clear the Ariox engine log?'))) {
+				fs.write('/var/log/aria2.log', '').then(loadLogContent);
+			}
+		});
+
+		filterInput.addEventListener('input', loadLogContent);
+
+		loadLogContent();
+		poll.add(loadLogContent);
+
+		dom.content(container, [
+			E('div', { 'style': 'margin-bottom: 8px; display: flex; align-items: center; flex-wrap: wrap; gap: 8px;' }, [
+				E('label', {}, _('Filter: ')),
+				filterInput,
+				scrollDownBtn,
+				clearBtn
+			]),
+			textarea,
+			E('div', {}, [scrollUpBtn])
+		]);
 
 		return E('div', { 'class': 'aria2-log-container', 'style': 'width: 100%;' }, container);
 	}
 });
 
-function getToken(section_id) {
-	var len = 32, randomStr = '';
-	var inputLength = prompt(_('Please input token length:'), len);
-	if (inputLength === null || inputLength === '') {
-		return;
-	} else if (/^\d+$/.test(inputLength)) {
-		len = parseInt(inputLength);
-	}
-
-	while(len - randomStr.length > 0) {
-		randomStr += Math.random().toString(36).substring(2, 2 + len - randomStr.length);
-	}
-	document.getElementById('widget.' + this.cbid(section_id)).value = randomStr;
-};
-
-function getWebFrontInstalled() {
-	return Promise.resolve({
-		'ariox': true
-	});
-}
-
-function openWebInterface(path) {
-	var host = window.location.host;
-	var protocol = window.location.protocol;
-	var url = protocol + '//' + host + '/' + path;
-
-	if (path === 'ariox') {
-		L.resolveDefault(L.uci.load('aria2'), null).then(function() {
-			var authMethod = L.uci.get('aria2', 'main', 'rpc_auth_method');
-			var port = window.location.port || '';
-			if (authMethod === 'token') {
-				var token = L.uci.get('aria2', 'main', 'rpc_secret') || '';
-				url += '/?token=' + encodeURIComponent(token) + '&port=' + port;
-			} else if (authMethod === 'user_pass') {
-				var user = L.uci.get('aria2', 'main', 'rpc_user') || '';
-				var pass = L.uci.get('aria2', 'main', 'rpc_passwd') || '';
-				url += '/?user=' + encodeURIComponent(user) + '&pass=' + encodeURIComponent(pass) + '&port=' + port;
-			} else {
-				url += '/?port=' + port;
-			}
-			window.open(url);
-		});
-		return;
-	}
-
-	window.open(url);
-};
-
-function showRPCURL(section_id, useWS, inputEl) {
-	var getOptVal = L.bind(function(opt, default_val) {
-		default_val = default_val || null;
-		return this.section.formvalue(section_id, opt) || default_val;
-	}, this);
-
-	var port = getOptVal('rpc_listen_port', 6800);
-	var authMethod = getOptVal('rpc_auth_method', 'none');
-	var secure = JSON.parse(getOptVal('rpc_secure', false));
-
-	var protocol = useWS
-		? (secure ? 'wss' : 'ws')
-		: (secure ? 'https' : 'http');
-	var url = protocol + '://';
-
-	if (authMethod == 'token') {
-		var authToken = getOptVal('rpc_secret');
-		if (authToken)
-			url += 'token:' + authToken + '@';
-	} else if (authMethod == 'user_pass') {
-		var authUser = getOptVal('rpc_user');
-		var authPasswd = getOptVal('rpc_passwd');
-		if (authUser && authPasswd)
-			url += authUser + ':' + authPasswd + '@';
-	}
-	url += window.location.hostname + ':' + port + '/jsonrpc';
-	inputEl.setValue(url);
-};
-
 return view.extend({
 	load: function() {
 		return Promise.all([
-			fs.exec_direct('/usr/bin/aria2c', [ '-v' ]),
-			fs.exec_direct('/bin/df', [ '-k' ])
-		]).then(function(results) {
-			var res = results[0];
-			var dfOut = results[1];
-			var info = { mounts: [] }, lines = res.split(/\r?\n|\r/g);
-
-			for (var i = 0; i < lines.length; ++i) {
-				if (/^aria2 version/.exec(lines[i])) {
-					info.version = lines[i].match(/(\d+\.){2}\d+/)[0];
-				}
-				else if (/^Enabled Features/.exec(lines[i])) {
-					info.gzip = lines[i].search(/GZip/) >= 0;
-					info.https = lines[i].search(/HTTPS/) >= 0;
-					info.bt = lines[i].search(/BitTorrent/) >= 0;
-					info.sftp = lines[i].search(/SFTP/) >= 0;
-					info.adns = lines[i].search(/Async DNS/) >= 0;
-					info.cookie = lines[i].search(/Firefox3 Cookie/) >= 0;
-				}
-			}
-
-			var dfLines = (dfOut || '').trim().split(/\n/);
-			for (var i = 1; i < dfLines.length; i++) {
-				var parts = dfLines[i].trim().split(/\s+/);
-				if (parts.length >= 6) {
-					var fsName = parts[0];
-					var availableKb = parseInt(parts[3]) || 0;
-					var mountPoint = parts.slice(5).join(' ');
-
-					if (fsName.match(/tmpfs|devtmpfs|squashfs/)) {
-						continue;
-					}
-
-					if (availableKb > 5242880 && mountPoint === '/') {
-						info.mounts.push({
-							path: '/root',
-							desc: _('/root (Internal Storage, Free: %d GB)').format(Math.floor(availableKb / 1048576))
-						});
-					} else if (mountPoint.indexOf('/mnt') === 0 || mountPoint.indexOf('/media') === 0) {
-						var gb = (availableKb / 1048576).toFixed(1);
-						info.mounts.push({
-							path: mountPoint,
-							desc: _('%s (Free: %s GB)').format(mountPoint, gb)
-						});
-					}
-				}
-			}
-
-			return info;
-		});
+			uci.load('aria2'),
+			uci.load('firewall'),
+			uci.load('luci'),
+			fs.exec('/bin/df', ['-k']).catch(function() { return { stdout: '' }; }),
+			fs.exec('/usr/bin/ariox-firewall', ['status']).catch(function() { return { stdout: '{"open":false,"port":"6880"}' }; })
+		]);
 	},
 
-	render: function(aria2) {
-		let m, s, o;
+	render: function(res) {
+		var m, s, o;
+		var dfOutput = (res[3] && res[3].stdout) || '';
+		var partitions = parseAvailablePartitions(dfOutput);
 
-		m = new form.Map('aria2', _('Ariox Downloader'), _('Ariox is a lightweight, powerful offline download tool configuration center. It is a luci management page based on Aria2.'));
+		try {
+			window._ariox_init_firewall = JSON.parse(((res[4] && res[4].stdout) || '').trim());
+		} catch(e) {
+			window._ariox_init_firewall = { open: false, port: '6880' };
+		}
 
-		s = m.section(form.TypedSection);
-		s.title = _('Ariox Service Status');
-		s.anonymous = true;
-		s.cfgsections = function() { return [ 'status' ] };
+		m = new form.Map('aria2', _('Ariox Downloader'), 
+			_('Ariox is a high-speed download engine with an independent modern web management interface. All download, BitTorrent and bandwidth settings are managed directly inside the Web Console.')
+		);
 
-		o = s.option(CBIAria2Status);
-
-		s = m.section(form.NamedSection, 'main', 'aria2', _('Settings'));
+		s = m.section(form.NamedSection, 'main', 'aria2');
 		s.addremove = false;
 		s.anonymous = true;
 
-		s.tab('basic', _('Basic Options'));
+		s.tab('general', _('General Settings'));
+		s.tab('log', _('System Log'));
 
-		o = s.taboption('basic', form.Flag, 'enabled', _('Enabled'));
+		// 1. Service Status & Control Buttons (No Checkbox)
+		o = s.taboption('general', CBIArioxStatusControl, '_status', _('Service Status'));
+
+		// 2. Storage Partition Dropdown (Clean Path in Select + Inline Attribute Label Behind)
+		o = s.taboption('general', CBIDownloadDirectory, 'dir', _('Download directory'));
 		o.rmempty = false;
+		o.attrMap = {};
 
-		o = s.taboption('basic', widgets.UserSelect, 'user', _('Run daemon as user'),
-			_('Leave blank to use default user.'));
+		var currentDir = uci.get('aria2', 'main', 'dir') || '';
+		var hasConfiguredMatch = false;
 
-		o = s.taboption('basic', form.DummyValue, '_hr1');
-		o.render = function() { return E('hr', { 'style': 'margin: 15px 0; border: 0; border-top: 1px solid #ddd; border-bottom: 1px solid #fff;' }); };
+		if (partitions.length > 0) {
+			partitions.forEach(function(p) {
+				o.value(p.targetDir, p.targetDir);
+				o.attrMap[p.targetDir] = p.attrLabel;
+				if (currentDir === p.targetDir || currentDir === p.mount) {
+					hasConfiguredMatch = true;
+				}
+			});
 
-		o = s.taboption('basic', form.Value, 'dir', _('Download directory'),
-			_('<span style="color:red; font-weight:bold;">[WARNING] Please make sure to mount and use an external storage device (such as USB drive or HDD). Do not download directly to the system space, otherwise it will easily exhaust the flash memory life and brick the device! Format example: /mnt/sda1.</span>'));
-		o.rmempty = false;
-		if (aria2.mounts.length === 0) {
-			o.value('', _('-- No external drives detected --'));
-		} else {
-			for (var i = 0; i < aria2.mounts.length; i++) {
-				o.value(aria2.mounts[i].path, aria2.mounts[i].desc);
+			if (currentDir && !hasConfiguredMatch && !currentDir.startsWith('/tmp') && !currentDir.startsWith('/rom') && !currentDir.startsWith('/overlay') && currentDir !== '/') {
+				o.value(currentDir, currentDir);
+				o.attrMap[currentDir] = '(' + _('Custom Path') + ')';
 			}
+
+			o.description = _('Select an external USB drive, TF/SD card, or EMMC data storage partition (>= 4GB).');
+		} else {
+			o.value('', _('None (No storage partition >= 4GB found)'));
+			o.attrMap[''] = '';
+			o.description = _('No storage partition >= 4GB detected. Please connect a USB drive, TF/SD card, or external hard drive.');
 		}
 
-		o = s.taboption('basic', form.DummyValue, '_hr2');
-		o.render = function() { return E('hr', { 'style': 'margin: 15px 0; border: 0; border-top: 1px solid #ddd; border-bottom: 1px solid #fff;' }); };
+		// 3. Run Daemon User
+		o = s.taboption('general', widgets.UserSelect, 'user', _('Run daemon as user'), 
+			_('System user for running the background downloader process.')
+		);
+		o.default = 'aria2';
 
-		o = s.taboption('basic', form.Value, 'config_dir', _('Config file directory'),
-			_('The directory to store the config file, session file and DHT file.'));
-		o.placeholder = '/var/etc/aria2';
+		// 4. Web Console Port
+		var o_web_port = s.taboption('general', form.Value, 'web_port', _('Web Console Port'), 
+			_('The independent port used to access the Ariox Web Management UI.')
+		);
+		o_web_port.datatype = 'port';
+		o_web_port.default = '6880';
+		o_web_port.rmempty = false;
+		o_web_port.write = function(section_id, formvalue) {
+			uci.set('aria2', 'main', 'web_port', formvalue);
+			var rules = uci.sections('firewall', 'rule') || [];
+			for (var i = 0; i < rules.length; i++) {
+				if (rules[i].name === 'Allow-Ariox-Web') {
+					uci.set('firewall', rules[i]['.name'], 'dest_port', String(formvalue));
+					break;
+				}
+			}
+		};
 
-		o = s.taboption('basic', form.Flag, 'enable_logging', _('Enable logging'));
-		o.rmempty = false;
+		// 5. Interactive Firewall Port Control Button
+		o = s.taboption('general', CBIFirewallPortControl, '_firewall_port', _('Firewall Access'),
+			_('Open or close external remote WAN access for the configured Web Console port.')
+		);
 
-		o = s.taboption('basic', form.Value, 'log', _('Log file'),
-			_('The file name of the log file.'));
-		o.depends('enable_logging', '1');
-		o.placeholder = '/var/log/aria2.log';
-
-		o = s.taboption('basic', form.ListValue, 'log_level', _('Log level'));
-		o.depends('enable_logging', '1');
-		o.value('debug', _('Debug'));
-		o.value('info', _('Info'));
-		o.value('notice', _('Notice'));
-		o.value('warn', _('Warn'));
-		o.value('error', _('Error'));
-		o.default = 'warn';
-
-		o = s.taboption('basic', form.Value, 'max_concurrent_downloads', _('Max concurrent downloads'));
-		o.placeholder = '5';
-
-		s.tab('rpc', _('RPC Options'))
-
-		o = s.taboption('rpc', form.ListValue, 'pause', _('Pause'), _('Pause download after added.'));
-		o.value('true', _('True'));
-		o.value('false', _('False'));
-		o.default = 'false';
-
-		o = s.taboption('rpc', form.ListValue, 'pause_metadata', _('Pause metadata'),
-			_('Pause downloads created as a result of metadata download.'));
-		o.value('true', _('True'));
-		o.value('false', _('False'));
-		o.default = 'false';
-
-		o = s.taboption('rpc', form.Value, 'rpc_listen_port', _('RPC port'));
-		o.datatype = 'range(1024,65535)';
-		o.placeholder = '6800';
-
-		o = s.taboption('rpc', form.ListValue, 'rpc_auth_method', _('RPC authentication method'));
-		o.value('none', _('No Authentication'));
-		o.value('user_pass', _('Username & Password'));
-		o.value('token', _('Token'));
-		o.default = 'user_pass';
-
-		o = s.taboption('rpc', form.Value, 'rpc_user', _('RPC username'));
-		o.depends('rpc_auth_method', 'user_pass');
+		// 6. Admin Username & Password
+		o = s.taboption('general', form.Value, 'web_user', _('Admin Username'), 
+			_('Username for remote access to the Web Console, default admin.')
+		);
 		o.default = 'admin';
-
-		o = s.taboption('rpc', form.Value, 'rpc_passwd', _('RPC password'));
-		o.depends('rpc_auth_method', 'user_pass');
-		o.password  =  true;
-		o.default = 'passwd';
-
-		o = s.taboption('rpc', CBIRpcSecret, 'rpc_secret', _('RPC token'));
-		o.depends('rpc_auth_method', 'token');
-		o.btnTitle = _('Generate Randomly');
-		o.clickFn = getToken;
-		o.password  =  true;
-
-		if (aria2.https) {
-			o = s.taboption('rpc', form.ListValue, 'rpc_secure', _('RPC secure'),
-				_('RPC transport will be encrypted by SSL/TLS. The RPC clients must use https'
-				+ ' scheme to access the server. For WebSocket client, use wss scheme.'));
-			o.value('true', _('True'));
-			o.value('false', _('False'));
-			o.default = 'false';
-			o.rmempty = false;
-
-			o = s.taboption('rpc', form.Value, 'rpc_certificate', _('RPC certificate'),
-				_('Use the certificate in FILE for RPC server. The certificate must be either'
-				+ ' in PKCS12 (.p12, .pfx) or in PEM format.<br/>PKCS12 files must contain the'
-				+ ' certificate, a key and optionally a chain of additional certificates. Only PKCS12'
-				+ ' files with a blank import password can be opened!<br/>When using PEM, you have to'
-				+ ' specify the "RPC private key" as well.'));
-			o.depends('rpc_secure', 'true');
-			o.optional = false;
-			o.rmempty = false;
-
-			o = s.taboption('rpc', form.Value, 'rpc_private_key', _('RPC private key'),
-				_('Use the private key in FILE for RPC server. The private key must be'
-				+ ' decrypted and in PEM format.'));
-			o.depends('rpc_secure', 'true');
-			o.optional = false;
-			o.rmempty = false;
-		}
-
-		o = s.taboption('rpc', CBIRpcUrl, '_rpc_url', _('Json-RPC URL'));
-		o.clickFn = showRPCURL;
-
-		s.tab('http', _('HTTP/FTP/SFTP Options'));
-
-		o = s.taboption('http', form.Flag, 'enable_proxy', _('Enable proxy'));
 		o.rmempty = false;
 
-		o = s.taboption('http', form.Value, 'all_proxy', _('All proxy'),
-			_('Use a proxy server for all protocols.'));
-		o.depends('enable_proxy', '1');
-		o.placeholder = '[http://][USER:PASSWORD@]HOST[:PORT]';
-
-		o = s.taboption('http', form.Value, 'all_proxy_user', _('Proxy user'));
-		o.depends('enable_proxy', '1');
-
-		o = s.taboption('http', form.Value, 'all_proxy_passwd', _('Proxy password'));
-		o.depends('enable_proxy', '1');
+		o = s.taboption('general', form.Value, 'rpc_secret', _('Admin Password'), 
+			_('Password for remote or direct access to the Web Console. Clicking "Open Web Interface" in LuCI will automatically log in.')
+		);
 		o.password = true;
+		o.rmempty = true;
 
-		if (aria2.https) {
-			o = s.taboption('http', form.ListValue, 'check_certificate', _('Check certificate'),
-				_('Verify the peer using certificates specified in "CA certificate" option.'));
-			o.value('true', _('True'));
-			o.value('false', _('False'));
-			o.default = 'true';
-			o.rmempty = false;
-
-			o = s.taboption('http', form.Value, 'ca_certificate', _('CA certificate'),
-				_('Use the certificate authorities in FILE to verify the peers. The certificate'
-				+ ' file must be in PEM format and can contain multiple CA certificates.'));
-			o.depends('check_certificate', 'true');
-
-			o = s.taboption('http', form.Value, 'certificate', _('Certificate'),
-				_('Use the client certificate in FILE. The certificate must be either in PKCS12'
-				+ ' (.p12, .pfx) or in PEM format.<br/>PKCS12 files must contain the certificate, a'
-				+ ' key and optionally a chain of additional certificates. Only PKCS12 files with a'
-				+ ' blank import password can be opened!<br/>When using PEM, you have to specify the'
-				+ ' "Private key" as well.'));
-
-			o = s.taboption('http', form.Value, 'private_key', _('Private key'),
-				_('Use the private key in FILE. The private key must be decrypted and in PEM'
-				+ ' format. The behavior when encrypted one is given is undefined.'));
-		}
-
-		if (aria2.gzip) {
-			o = s.taboption('http', form.ListValue, 'http_accept_gzip', _('HTTP accept gzip'),
-				_('Send <code>Accept: deflate, gzip</code> request header and inflate response'
-				+ ' if remote server responds with <code>Content-Encoding: gzip</code> or'
-				+ ' <code>Content-Encoding: deflate</code>.'));
-			o.value('true', _('True'));
-			o.value('false', _('False'));
-			o.default = 'false';
-		}
-
-		o = s.taboption('http', form.ListValue, 'http_no_cache', _('HTTP no cache'),
-			_('Send <code>Cache-Control: no-cache</code> and <code>Pragma: no-cache</code>'
-			+ ' header to avoid cached content. If disabled, these headers are not sent and you'
-			+ ' can add Cache-Control header with a directive you like using "Header" option.'));
-		o.value('true', _('True'));
-		o.value('false', _('False'));
-		o.default = 'false';
-
-		o = s.taboption('http', form.DynamicList, 'header', _('Header'),
-			_('Append HEADERs to HTTP request header.'));
-
-		o = s.taboption('http', form.Value, 'connect_timeout', _('Connect timeout'),
-			_('Set the connect timeout in seconds to establish connection to HTTP/FTP/proxy server.' +
-			' After the connection is established, this option makes no effect and "Timeout" option is used instead.'));
-		o.datatype = 'uinteger';
-		o.placeholder = '60';
-
-		o = s.taboption('http', form.Value, 'timeout', _('Timeout'));
-		o.datatype = 'uinteger';
-		o.placeholder = '60';
-
-		o = s.taboption('http', form.Value, 'lowest_speed_limit', _('Lowest speed limit'),
-			'%s %s'.format(
-				_('Close connection if download speed is lower than or equal to this value (bytes per sec). ' +
-			'0 means has no lowest speed limit.'),
-				_('You can append K or M.')
-			));
-		o.placeholder = '0';
-
-		o = s.taboption('http', form.Value, 'max_connection_per_server', _('Max connection per server'),
-			_('The maximum number of connections to one server for each download.'));
-		o.datatype = 'uinteger';
-		o.placeholder = '1';
-
-		o = s.taboption('http', form.Value, 'split', _('Max number of split'),
-			_('Download a file using N connections.'));
-		o.datatype = 'uinteger';
-		o.placeholder = '5';
-
-		o = s.taboption('http', form.Value, 'min_split_size', _('Min split size'),
-			_('Don\'t split less than 2*SIZE byte range. Possible values: 1M-1024M.'));
-		o.placeholder = '20M';
-
-		o = s.taboption('http', form.Value, 'max_tries', _('Max tries'));
-		o.datatype = 'uinteger';
-		o.placeholder = '5';
-
-		o = s.taboption('http', form.Value, 'retry_wait', _('Retry wait'),
-			_('Set the seconds to wait between retries.'));
-		o.datatype = 'uinteger';
-		o.placeholder = '0';
-
-		o = s.taboption('http', form.Value, 'user_agent', _('User agent'),
-			_('Set user agent for HTTP(S) downloads.'));
-		o.placeholder = 'aria2/%s'.format(aria2.version ? aria2.version : '$VERSION');
-
-		if (aria2.bt) {
-			s.tab('bt', _('BitTorrent Options'));
-
-			o = s.taboption('bt', form.ListValue, 'enable_dht', _('IPv4 <abbr title="Distributed Hash Table">DHT</abbr> enabled'),
-				'%s %s'.format(
-					_('Enable IPv4 DHT functionality. It also enables UDP tracker support.'),
-					_('This option will be ignored if a private flag is set in a torrent.')
-				));
-			o.value('true', _('True'));
-			o.value('false', _('False'));
-			o.default = 'true';
-			o.rmempty = false;
-
-			o = s.taboption('bt', form.ListValue, 'enable_dht6', _('IPv6 <abbr title="Distributed Hash Table">DHT</abbr> enabled'),
-				'%s %s'.format(
-					_('Enable IPv6 DHT functionality.'),
-					_('This option will be ignored if a private flag is set in a torrent.')
-				));
-			o.value('true', _('True'));
-			o.value('false', _('False'));
-			o.default = 'false';
-
-			o = s.taboption('bt', form.ListValue, 'bt_enable_lpd', _('<abbr title="Local Peer Discovery">LPD</abbr> enabled'),
-				'%s %s'.format(
-					_('Enable Local Peer Discovery.'),
-					_('This option will be ignored if a private flag is set in a torrent.')
-				));
-			o.value('true', _('True'));
-			o.value('false', _('False'));
-			o.default = 'false';
-
-			o = s.taboption('bt', form.ListValue, 'enable_peer_exchange', _('Enable peer exchange'),
-				'%s %s'.format(
-					_('Enable Peer Exchange extension.'),
-					_('This option will be ignored if a private flag is set in a torrent.')
-				));
-			o.value('true', _('True'));
-			o.value('false', _('False'));
-			o.default = 'true';
-			o.rmempty = false;
-
-			o = s.taboption('bt', form.ListValue, 'bt_save_metadata', _('Save metadata'),
-				_('Save meta data as ".torrent" file. This option has effect only when BitTorrent'
-				+ ' Magnet URI is used. The file name is hex encoded info hash with suffix ".torrent".'));
-			o.value('true', _('True'));
-			o.value('false', _('False'));
-			o.default = 'false';
-
-			o = s.taboption('bt', form.ListValue, 'bt_remove_unselected_file', _('Remove unselected file'),
-				_('Removes the unselected files when download is completed in BitTorrent. Please'
-				+ ' use this option with care because it will actually remove files from your disk.'));
-			o.value('true', _('True'));
-			o.value('false', _('False'));
-			o.default = 'false';
-
-			o = s.taboption('bt', form.ListValue, 'bt_seed_unverified', _('Seed unverified'),
-				_('Seed previously downloaded files without verifying piece hashes.'));
-			o.value('true', _('True'));
-			o.value('false', _('False'));
-			o.default = 'false';
-
-			o = s.taboption('bt', form.Value, 'listen_port', _('BitTorrent listen port'),
-				_('Set TCP port number for BitTorrent downloads. Accept format: "6881,6885",'
-				+ ' "6881-6999" and "6881-6889,6999". Make sure that the specified ports are open'
-				+ ' for incoming TCP traffic.'));
-			o.placeholder = '6881-6999';
-
-			o = s.taboption('bt', form.Value, 'dht_listen_port', _('DHT Listen port'),
-				_('Set UDP listening port used by DHT (IPv4, IPv6) and UDP tracker. Make sure that the '
-				+ 'specified ports are open for incoming UDP traffic.'));
-			o.depends('enable_dht', 'true');
-			o.depends('enable_dht6', 'true');
-			o.placeholder = '6881-6999';
-
-			o = s.taboption('bt', form.ListValue, 'follow_torrent', _('Follow torrent'));
-			o.value('true', _('True'));
-			o.value('false', _('False'));
-			o.value('mem', _('Keep in memory'));
-
-			o = s.taboption('bt', form.Value, 'max_overall_upload_limit', _('Max overall upload limit'),
-				'%s %s'.format(
-					_('Set max overall upload speed in bytes/sec. 0 means unrestricted.'),
-					_('You can append K or M.')
-				));
-			o.placeholder = '0';
-
-			o = s.taboption('bt', form.Value, 'max_upload_limit', _('Max upload limit'),
-				'%s %s'.format(
-					_('Set max upload speed per each torrent in bytes/sec. 0 means unrestricted.'),
-					_('You can append K or M.')
-				));
-			o.placeholder = '0';
-
-			o = s.taboption('bt', form.Value, 'bt_max_open_files', _('Max open files'),
-				_('Specify maximum number of files to open in multi-file BitTorrent download globally.'));
-			o.datatype = 'uinteger';
-			o.placeholder = '100';
-
-			o = s.taboption('bt', form.Value, 'bt_max_peers', _('Max peers'),
-				_('Specify the maximum number of peers per torrent, 0 means unlimited.'));
-			o.datatype = 'uinteger';
-			o.placeholder = '55';
-
-			o = s.taboption('bt', form.Value, 'bt_request_peer_speed_limit', _('Request peer speed limit'),
-				'%s %s'.format(
-					_('If the whole download speed of every torrent is lower than SPEED, aria2'
-					+ ' temporarily increases the number of peers to try for more download speed.'
-					+ ' Configuring this option with your preferred download speed can increase your'
-					+ ' download speed in some cases.'),
-					_('You can append K or M.')
-				));
-			o.placeholder = '50K';
-
-			o = s.taboption('bt', form.Value, 'bt_stop_timeout', _('Stop timeout'),
-				_('Stop BitTorrent download if download speed is 0 in consecutive N seconds. If 0 is'
-				+ ' given, this feature is disabled.'));
-			o.datatype = 'uinteger';
-			o.placeholder = '0';
-
-			o = s.taboption('bt', form.Value, 'peer_id_prefix', _('Prefix of peer ID'),
-				_('Specify the prefix of peer ID. The peer ID in BitTorrent is 20 byte length.'
-				+ ' If more than 20 bytes are specified, only first 20 bytes are used. If less than 20'
-				+ ' bytes are specified, random byte data are added to make its length 20 bytes.'));
-			o.placeholder = 'A2-%s-'.format(
-				aria2.version ? aria2.version.replace(/\./g, '-') : '$MAJOR-$MINOR-$PATCH'
-			);
-
-			o = s.taboption('bt', form.Value, 'seed_ratio', _('Seed ratio'),
-				_('Specify share ratio. Seed completed torrents until share ratio reaches RATIO.'
-				+ ' You are strongly encouraged to specify equals or more than 1.0 here. Specify 0.0 if'
-				+ ' you intend to do seeding regardless of share ratio.'));
-			o.datatype = 'ufloat';
-			o.placeholder = '1.0';
-
-			o = s.taboption('bt', form.Value, 'seed_time', _('Seed time'),
-				_('Specify seeding time in minutes. If "Seed ratio" option is'
-				+ ' specified along with this option, seeding ends when at least one of the conditions'
-				+ ' is satisfied. Specifying 0 disables seeding after download completed.'));
-			o.datatype = 'ufloat';
-
-			o = s.taboption('bt', form.Value, 'bt_tracker', _('BT tracker'),
-				_('A list of BitTorrent trackers.'));
-			o.placeholder = 'http://192.168.1.1:2710/announce,udp://192.168.1.1:2710/announce';
-		}
-
-		s.tab('advance', _('Advanced Options'));
-
-		o = s.taboption('advance', form.ListValue, 'disable_ipv6', _('IPv6 disabled'),
-			_('Disable IPv6. This is useful if you have to use broken DNS and want to avoid terribly'
-			+ ' slow AAAA record lookup.'));
-		o.value('true', _('True'));
-		o.value('false', _('False'));
-		o.default = 'false';
-
-		o = s.taboption('advance', form.Value, 'auto_save_interval', _('Auto save interval'),
-			_('Save a control file (*.aria2) every N seconds. If 0 is given, a control file is not'
-			+ ' saved during download.'));
-		o.datatype = 'range(0, 600)';
-		o.placeholder = '60';
-
-		o = s.taboption('advance', form.Value, 'save_session_interval', _('Save session interval'),
-			_('Save error/unfinished downloads to session file every N seconds. If 0 is given, file'
-			+ ' will be saved only when aria2 exits.'));
-		o.datatype = 'uinteger';
-		o.placeholder = '0';
-
-		o = s.taboption('advance', form.Value, 'disk_cache', _('Disk cache'),
-			'%s %s'.format(
-				_('Enable disk cache (in bytes), set 0 to disabled.'),
-				_('You can append K or M.')
-			));
-		o.placeholder = '16M';
-
-		o = s.taboption('advance', form.ListValue, 'file_allocation', _('File allocation'),
-			_('Specify file allocation method. If you are using newer file systems such as ext4'
-			+ ' (with extents support), btrfs, xfs or NTFS (MinGW build only), "falloc" is your best choice.'
-			+ ' It allocates large(few GiB) files almost instantly, but it may not be available if your system'
-			+ ' doesn\'t have posix_fallocate(3) function. Don\'t use "falloc" with legacy file systems such as'
-			+ ' ext3 and FAT32 because it takes almost same time as "prealloc" and it blocks aria2 entirely'
-			+ ' until allocation finishes.'));
-		o.value('none', _('None'));
-		o.value('prealloc', _('prealloc'));
-		o.value('trunc', _('trunc'));
-		o.value('falloc', _('falloc'));
-		o.default = 'prealloc';
-
-		o = s.taboption('advance', form.ListValue, 'force_save', _('Force save'),
-			_('Save download to session file even if the download is completed or removed.'
-			+ ' This option also saves control file in that situations. This may be useful to save'
-			+ ' BitTorrent seeding which is recognized as completed state.'));
-		o.value('true', _('True'));
-		o.value('false', _('False'));
-		o.default = 'false';
-
-		o = s.taboption('advance', form.Value, 'max_overall_download_limit', _('Max overall download limit'),
-			'%s %s'.format(
-				_('Set max overall download speed in bytes/sec. 0 means unrestricted.'),
-				_('You can append K or M.')
-			));
-		o.placeholder = '0';
-
-		o = s.taboption('advance', form.Value, 'max_download_limit', _('Max download limit'),
-			'%s %s'.format(
-				_('Set max download speed per each download in bytes/sec. 0 means unrestricted.'),
-				_('You can append K or M.')
-			));
-		o.placeholder = '0';
-
-		o = s.taboption('advance', form.DummyValue, '_hr3');
-		o.render = function() { return E('hr', { 'style': 'margin: 15px 0; border: 0; border-top: 1px solid #ddd; border-bottom: 1px solid #fff;' }); };
-
-		o = s.taboption('advance', form.DynamicList, 'extra_settings', _('Extra Settings'),
-			_('List of extra settings. Format: option=value, eg. <code>netrc-path=/tmp/.netrc</code>.'));
-		o.placeholder = 'option=value';
-
-		s.tab('log', _('Log'));
-		o = s.taboption('log', CBIAria2Log, '_log');
+		// --- Tab 2: System Log ---
+		s.taboption('log', CBIAria2Log, '_log');
 
 		return m.render();
 	}

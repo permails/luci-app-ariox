@@ -1,0 +1,63 @@
+#!/bin/sh
+# Ariox Firewall WAN Access Controller
+
+ACTION="$1"
+PORT="$2"
+[ -z "$PORT" ] && PORT=$(uci -q get aria2.main.web_port || echo "6880")
+
+find_rule_section() {
+    # Check named section first
+    if [ "$(uci -q get firewall.Allow_Ariox_Web)" = "rule" ]; then
+        echo "Allow_Ariox_Web"
+        return
+    fi
+    # Search anonymous sections
+    for s in $(uci -q show firewall | grep "name='Allow-Ariox-Web'" | cut -d. -f2 | cut -d= -f1); do
+        echo "$s"
+        return
+    done
+}
+
+SEC=$(find_rule_section)
+
+case "$ACTION" in
+    status)
+        if [ -n "$SEC" ]; then
+            ENABLED=$(uci -q get firewall."$SEC".enabled)
+            RULE_PORT=$(uci -q get firewall."$SEC".dest_port)
+            [ -z "$RULE_PORT" ] && RULE_PORT="$PORT"
+            
+            if [ "$ENABLED" = "1" ]; then
+                echo "{\"open\":true,\"port\":\"$RULE_PORT\"}"
+                exit 0
+            fi
+        fi
+        echo "{\"open\":false,\"port\":\"$PORT\"}"
+        ;;
+    open)
+        [ -z "$SEC" ] && SEC="Allow_Ariox_Web"
+        uci -q batch <<EOF
+set firewall.$SEC=rule
+set firewall.$SEC.name='Allow-Ariox-Web'
+set firewall.$SEC.src='wan'
+set firewall.$SEC.proto='tcp'
+set firewall.$SEC.dest_port='$PORT'
+set firewall.$SEC.target='ACCEPT'
+set firewall.$SEC.enabled='1'
+commit firewall
+EOF
+        /etc/init.d/firewall reload >/dev/null 2>&1
+        echo "{\"success\":true,\"open\":true,\"port\":\"$PORT\"}"
+        ;;
+    close)
+        if [ -n "$SEC" ]; then
+            uci -q set firewall."$SEC".enabled='0'
+            uci -q commit firewall
+            /etc/init.d/firewall reload >/dev/null 2>&1
+        fi
+        echo "{\"success\":true,\"open\":false,\"port\":\"$PORT\"}"
+        ;;
+    *)
+        echo "{\"error\":\"invalid action\"}"
+        ;;
+esac

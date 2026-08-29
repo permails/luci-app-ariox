@@ -7,11 +7,16 @@
 include $(TOPDIR)/rules.mk
 
 LUCI_TITLE:=LuCI Support for Ariox
-LUCI_DEPENDS:=+luci-base +aria2 +luci-nginx
+LUCI_DEPENDS:=+luci-base +aria2
 
-PKG_MAINTAINER:=konvict <logo@permails.com>
+PKG_MAINTAINER:=permails <logo@permails.com>
 PKG_LICENSE:=MIT
 
-include $(TOPDIR)/feeds/luci/luci.mk
+# Compatibility for standalone package directory or feeds directory
+ifneq ($(wildcard $(TOPDIR)/feeds/luci/luci.mk),)
+  include $(TOPDIR)/feeds/luci/luci.mk
+else
+  include ../../luci.mk
+endif
 
 # call BuildPackage - OpenWrt buildroot signature

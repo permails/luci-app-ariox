@@ -1,0 +1,85 @@
+#!/bin/sh
+# Dedicated Ariox Web & Aria2 Engine Log Endpoint
+
+printf "Content-Type: application/json; charset=UTF-8\r\n"
+printf "Access-Control-Allow-Origin: *\r\n\r\n"
+
+LOG_FILE="/var/log/aria2.log"
+action="read"
+filter=""
+lines="500"
+msg=""
+
+# Read POST body only if CONTENT_LENGTH is set
+if [ "$REQUEST_METHOD" = "POST" ] && [ -n "$CONTENT_LENGTH" ] && [ "$CONTENT_LENGTH" -gt 0 ] 2>/dev/null; then
+    read -r -n "$CONTENT_LENGTH" post_data 2>/dev/null || read -r post_data 2>/dev/null
+    QUERY_STRING="$post_data&$QUERY_STRING"
+fi
+
+# Parse query string
+for param in $(echo "$QUERY_STRING" | tr '&' ' '); do
+    k=$(echo "${param%%=*}" | tr 'A-Z' 'a-z')
+    v="${param#*=}"
+    
+    case "$k" in
+        action) action="$v" ;;
+        filter) filter="$v" ;;
+        lines)  lines="$v" ;;
+        msg)    msg="$v" ;;
+    esac
+done
+
+# Action = lang
+if [ "$action" = "lang" ]; then
+    sys_lang=$(uci get luci.main.lang 2>/dev/null || echo "auto")
+    printf '{"success":true,"lang":"%s"}\n' "$sys_lang"
+    exit 0
+fi
+
+# Action = clear
+if [ "$action" = "clear" ]; then
+    > "$LOG_FILE" 2>/dev/null
+    echo '{"success":true}'
+    exit 0
+fi
+
+# Action = write
+if [ "$action" = "write" ] && [ -n "$msg" ]; then
+    decoded=$(printf '%b' "${msg//%/\\x}" 2>/dev/null || echo "$msg")
+    now=$(date '+%Y-%m-%d %H:%M:%S')
+    printf "%s [ARIOX-WEB] %s\n" "$now" "$decoded" >> "$LOG_FILE" 2>/dev/null
+    echo '{"success":true}'
+    exit 0
+fi
+
+# Action = read
+clean_lines=$(echo "$lines" | sed 's/[^0-9]//g')
+clean_lines=${clean_lines:-500}
+
+sys_lang=$(uci get luci.main.lang 2>/dev/null || echo "auto")
+
+if [ ! -f "$LOG_FILE" ]; then
+    printf '{"success":true,"system_lang":"%s","lines":[]}\n' "$sys_lang"
+    exit 0
+fi
+
+tail -n "$clean_lines" "$LOG_FILE" 2>/dev/null | awk -v sys_lang="$sys_lang" '
+BEGIN {
+    printf "{\"success\":true,\"system_lang\":\"%s\",\"lines\":[", sys_lang;
+    first = 1;
+}
+{
+    if (length($0) == 0) next;
+    gsub(/\\/, "\\\\");
+    gsub(/"/, "\\\"");
+    gsub(/\r/, "");
+    if (!first) {
+        printf ",";
+    }
+    printf "\n  \"%s\"", $0;
+    first = 0;
+}
+END {
+    printf "\n]}\n";
+}'
+

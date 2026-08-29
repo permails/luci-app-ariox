@@ -1,24 +1,205 @@
 #!/bin/sh
 
+# ==============================================================================
+# 1. Scan eligible storage partitions (>= 4GB) and sort by [Priority + Capacity]
+#    Priority: 1. SATA/NVMe HDD/SSD > 2. USB Flash Drive/TF Card > 3. Onboard EMMC
+# ==============================================================================
+
+TMP_DEV_LIST="/tmp/ariox_dev_candidates.txt"
+rm -f "$TMP_DEV_LIST"
+
+for dev in $(block info 2>/dev/null | grep -E 'TYPE="(ext4|f2fs|btrfs|vfat|ntfs|exfat)"' | cut -d: -f1); do
+	# Exclude system firmware/overlay/boot partitions
+	case "$dev" in
+		*fit0*|*fitrw*|*mmcblk0boot*|*loop*) continue ;;
+	esac
+
+	dev_base="${dev##*/}"
+	blocks=$(awk -v d="$dev_base" '$4 == d {print $3}' /proc/partitions 2>/dev/null)
+
+	# Only mount partitions >= 4GB (4194304 KB)
+	if [ -n "$blocks" ] && [ "$blocks" -ge 4194304 ]; then
+		disk=$(echo "$dev_base" | sed -E 's/p?[0-9]+$//')
+		sys_path=$(readlink -f "/sys/block/$disk" 2>/dev/null)
+
+		# Classify device priority (lower number = higher priority)
+		# 1: SATA/NVMe HDD, 2: USB storage, 3: EMMC
+		if echo "$dev_base" | grep -q "^mmcblk"; then
+			pri=3
+			type_prefix="emmc"
+		elif echo "$dev_base" | grep -q "^nvme"; then
+			pri=1
+			type_prefix="hdd"
+		elif echo "$sys_path" | grep -qi "usb"; then
+			pri=2
+			type_prefix="udisk"
+		else
+			pri=1
+			type_prefix="hdd"
+		fi
+
+		echo "$pri $blocks $dev $type_prefix" >> "$TMP_DEV_LIST"
+	fi
+done
+
+# Sort by [Priority ASC + Size DESC]
+emmc_idx=0
+udisk_idx=1
+hdd_idx=1
+
+DETECTED_DIR=""
+
+if [ -f "$TMP_DEV_LIST" ]; then
+	sort -k1,1n -k2,2nr "$TMP_DEV_LIST" | while read -r pri blocks dev type_prefix; do
+		case "$type_prefix" in
+			emmc)
+				target_mount="/mnt/emmc${emmc_idx}"
+				emmc_idx=$((emmc_idx + 1))
+				;;
+			udisk)
+				target_mount="/mnt/udisk${udisk_idx}"
+				udisk_idx=$((udisk_idx + 1))
+				;;
+			hdd)
+				target_mount="/mnt/hdd${hdd_idx}"
+				hdd_idx=$((hdd_idx + 1))
+				;;
+		esac
+
+		# Mount and register in fstab if not currently mounted
+		if ! grep -q "^$dev " /proc/mounts; then
+			mkdir -p "$target_mount"
+			uuid=$(block info "$dev" 2>/dev/null | sed -n 's/.*UUID="\([^"]*\)".*/\1/p')
+
+			if [ -n "$uuid" ]; then
+				uci add fstab mount >/dev/null 2>&1
+				uci set fstab.@mount[-1].uuid="$uuid"
+				uci set fstab.@mount[-1].target="$target_mount"
+				uci set fstab.@mount[-1].enabled='1'
+				uci commit fstab
+			fi
+			mount "$dev" "$target_mount" 2>/dev/null
+		fi
+	done
+	rm -f "$TMP_DEV_LIST"
+fi
+
+# ==============================================================================
+# 2. Automatically select optimal download directory (HDD -> UDisk -> EMMC)
+# ==============================================================================
+for mount in $(df -k | awk 'NR>1 && $2 >= 4194304 {print $6}'); do
+	case "$mount" in
+		/mnt/hdd*)
+			DETECTED_DIR="${mount%/}/download"
+			break
+			;;
+	esac
+done
+
+if [ -z "$DETECTED_DIR" ]; then
+	for mount in $(df -k | awk 'NR>1 && $2 >= 4194304 {print $6}'); do
+		case "$mount" in
+			/mnt/udisk*)
+				DETECTED_DIR="${mount%/}/download"
+				break
+				;;
+		esac
+	done
+fi
+
+if [ -z "$DETECTED_DIR" ]; then
+	for mount in $(df -k | awk 'NR>1 && $2 >= 4194304 {print $6}'); do
+		case "$mount" in
+			/mnt/emmc*|/mnt/sd*|/mnt/data*)
+				DETECTED_DIR="${mount%/}/download"
+				break
+				;;
+		esac
+	done
+fi
+
+[ -z "$DETECTED_DIR" ] && DETECTED_DIR="/mnt/emmc0/download"
+
+# Pre-create download directory with full permissions
+mkdir -p "$DETECTED_DIR" 2>/dev/null
+chmod 777 "$DETECTED_DIR" 2>/dev/null
+
+# Initialize aria2 main configuration
 uci -q get aria2.main >/dev/null || {
 	uci set aria2.main="aria2"
 	uci set aria2.main.enabled="0"
 	uci set aria2.main.user="aria2"
-	uci set aria2.main.dir="/mnt/sda1"
+	uci set aria2.main.dir="$DETECTED_DIR"
 	uci set aria2.main.config_dir="/var/etc/aria2"
 }
 
-# Always override 'none' to 'token' on first install of luci-app-ariox
-AUTH=$(uci -q get aria2.main.rpc_auth_method)
-SECRET=$(uci -q get aria2.main.rpc_secret)
+# Bind aria2 internal RPC strictly to 127.0.0.1
+uci set aria2.main.rpc_listen_all="0"
+uci set aria2.main.rpc_listen_port="6800"
 
-if [ -z "$AUTH" ] || [ "$AUTH" = "none" ] || [ "$AUTH" = "user_pass" ] || [ "$SECRET" = "123456" ] || [ -z "$SECRET" ]; then
-	# Generate a random 16-character hex string
-	RANDOM_TOKEN=$(hexdump -n 8 -e '1/1 "%02x"' /dev/urandom)
+# Enable dedicated Ariox engine logs
+uci set aria2.main.enable_logging="1"
+uci set aria2.main.log="/var/log/aria2.log"
+uci set aria2.main.log_level="notice"
+
+# Web Management Console port
+WEB_PORT=$(uci -q get aria2.main.web_port)
+[ -z "$WEB_PORT" ] && uci set aria2.main.web_port="6880"
+
+# Admin username
+WEB_USER=$(uci -q get aria2.main.web_user)
+[ -z "$WEB_USER" ] && uci set aria2.main.web_user="admin"
+
+# Admin password initialization
+SECRET=$(uci -q get aria2.main.rpc_secret)
+if [ -z "$SECRET" ]; then
+	RANDOM_TOKEN=$(hexdump -n 6 -e '1/1 "%02x"' /dev/urandom)
 	uci set aria2.main.rpc_auth_method='token'
 	uci set aria2.main.rpc_secret="$RANDOM_TOKEN"
 fi
 
 uci commit aria2
+
+# ==============================================================================
+# 3. Configure web server virtual host for 6880 port and /jsonrpc reverse proxy
+# ==============================================================================
+if [ -d /etc/nginx ] || [ -x /usr/sbin/nginx ]; then
+	mkdir -p /etc/nginx/conf.d
+	cat << 'NGINX_EOF' > /etc/nginx/conf.d/ariox.conf
+server {
+    listen 6880;
+    listen [::]:6880;
+    server_name _;
+
+    root /www/ariox;
+    index index.html;
+
+    location /jsonrpc {
+        proxy_pass http://127.0.0.1:6800/jsonrpc;
+        proxy_http_version 1.1;
+        proxy_set_header Upgrade $http_upgrade;
+        proxy_set_header Connection "Upgrade";
+        proxy_set_header Host $host;
+    }
+
+    location /cgi-bin/ {
+        include uwsgi_params;
+        uwsgi_param SERVER_ADDR $server_addr;
+        uwsgi_modifier1 9;
+        uwsgi_pass unix:////var/run/luci-webui.socket;
+    }
+}
+NGINX_EOF
+else
+	uci -q get uhttpd.ariox >/dev/null || {
+		uci set uhttpd.ariox=uhttpd
+		uci add_list uhttpd.ariox.listen_http="0.0.0.0:6880"
+		uci add_list uhttpd.ariox.listen_http="[::]:6880"
+		uci set uhttpd.ariox.home="/www/ariox"
+		uci set uhttpd.ariox.cgi_prefix="/cgi-bin"
+		uci set uhttpd.ariox.max_requests="3"
+		uci commit uhttpd
+	}
+fi
 
 exit 0
