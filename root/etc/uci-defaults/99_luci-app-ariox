@@ -5,6 +5,64 @@
 # This is free software, licensed under the MIT License.
 #
 
+sync_web_ssl_cert() {
+    local cert=""
+    local key=""
+    local target_cert="/etc/ssl/ariox.crt"
+    local target_key="/etc/ssl/ariox.key"
+
+    mkdir -p /etc/ssl 2>/dev/null
+
+    # 1. Probe Nginx UCI SSL certificate configuration
+    if [ -f /etc/config/nginx ]; then
+        cert=$(uci -q get nginx._lan.ssl_certificate 2>/dev/null || uci -q get nginx.main.ssl_certificate 2>/dev/null)
+        key=$(uci -q get nginx._lan.ssl_certificate_key 2>/dev/null || uci -q get nginx.main.ssl_certificate_key 2>/dev/null)
+        if [ -z "$cert" ]; then
+            for s in $(uci -q show nginx 2>/dev/null | grep '\.ssl_certificate=' | cut -d. -f2 | cut -d= -f1 | sort -u); do
+                cert=$(uci -q get nginx."$s".ssl_certificate 2>/dev/null)
+                key=$(uci -q get nginx."$s".ssl_certificate_key 2>/dev/null)
+                [ -n "$cert" ] && [ -n "$key" ] && break
+            done
+        fi
+    fi
+
+    # 2. Probe uhttpd UCI SSL certificate configuration
+    if [ -z "$cert" ] && [ -f /etc/config/uhttpd ]; then
+        cert=$(uci -q get uhttpd.main.cert 2>/dev/null || uci -q get uhttpd.@uhttpd[0].cert 2>/dev/null)
+        key=$(uci -q get uhttpd.main.key 2>/dev/null || uci -q get uhttpd.@uhttpd[0].key 2>/dev/null)
+    fi
+
+    # 3. Check system default certificates
+    [ -z "$cert" ] && [ -f /etc/nginx/conf.d/_lan.crt ] && cert="/etc/nginx/conf.d/_lan.crt" && key="/etc/nginx/conf.d/_lan.key"
+    [ -z "$cert" ] && [ -f /etc/uhttpd.crt ] && cert="/etc/uhttpd.crt" && key="/etc/uhttpd.key"
+
+    local prev_target=""
+    [ -L "$target_cert" ] && prev_target=$(readlink "$target_cert" 2>/dev/null)
+
+    # 4. If system has HTTPS certificate -> follow the actual certificate
+    if [ -n "$cert" ] && [ -n "$key" ] && [ -f "$cert" ] && [ -f "$key" ]; then
+        if [ "$prev_target" != "$cert" ] || [ ! -e "$target_cert" ] || [ ! -L "$target_cert" ]; then
+            rm -f "$target_cert" "$target_key" 2>/dev/null
+            ln -sf "$cert" "$target_cert" 2>/dev/null
+            ln -sf "$key" "$target_key" 2>/dev/null
+            /etc/init.d/nginx reload >/dev/null 2>&1 || /etc/init.d/uhttpd reload >/dev/null 2>&1
+        fi
+    else
+        # If system is pure HTTP without certificates -> generate 2048-bit standalone self-signed certificate fallback
+        if [ ! -f "$target_cert" ] || [ ! -f "$target_key" ] || [ ! -s "$target_cert" ]; then
+            rm -f "$target_cert" "$target_key" 2>/dev/null
+            if command -v openssl >/dev/null 2>&1; then
+                openssl req -x509 -nodes -days 3650 -newkey rsa:2048 \
+                    -keyout "$target_key" -out "$target_cert" \
+                    -subj "/C=CN/ST=OpenWrt/L=LAN/O=Ariox/CN=openwrt.lan" >/dev/null 2>&1
+            elif command -v px5g >/dev/null 2>&1; then
+                px5g selfsigned -der -days 3650 -newkey rsa:2048 -key "$target_key" -out "$target_cert" >/dev/null 2>&1
+            fi
+            /etc/init.d/nginx reload >/dev/null 2>&1 || /etc/init.d/uhttpd reload >/dev/null 2>&1
+        fi
+    fi
+}
+
 # ==============================================================================
 # 1. Scan eligible storage partitions (>= 4GB) and sort by [Priority + Capacity]
 #    Priority: 1. SATA/NVMe HDD/SSD > 2. USB Flash Drive/TF Card > 3. Onboard EMMC
@@ -175,9 +233,11 @@ uci commit aria2
 mkdir -p /www/ariox
 [ -d /www/cgi-bin ] && ln -sf /www/cgi-bin /www/ariox/cgi-bin
 
-# Detect whether Nginx is the active or installed Web server
+# 1. Initialize SSL certificate
+sync_web_ssl_cert
+
+# 2. If Nginx is installed/configured, deploy Nginx SSL vhost
 if [ -d /etc/nginx ] || [ -x /usr/sbin/nginx ] || [ -x /usr/bin/nginx ] || [ -f /etc/init.d/nginx ]; then
-	# --- NGINX MODE ---
 	mkdir -p /etc/nginx/conf.d
 	cat << 'NGINX_EOF' > /etc/nginx/conf.d/ariox.conf
 #
@@ -185,10 +245,20 @@ if [ -d /etc/nginx ] || [ -x /usr/sbin/nginx ] || [ -x /usr/bin/nginx ] || [ -f 
 #
 # This is free software, licensed under the MIT License.
 #
+
 server {
-    listen 6880 default_server;
-    listen [::]:6880 default_server;
+    listen 6880 ssl default_server;
+    listen [::]:6880 ssl default_server;
     server_name _;
+
+    ssl_certificate /etc/ssl/ariox.crt;
+    ssl_certificate_key /etc/ssl/ariox.key;
+    ssl_session_timeout 1d;
+    ssl_session_cache shared:ArioxSSL:10m;
+    ssl_protocols TLSv1.2 TLSv1.3;
+
+    # Automatic upgrade from plain HTTP to HTTPS
+    error_page 497 =301 https://$host:$server_port$request_uri;
 
     root /www/ariox;
     index index.html;
@@ -212,17 +282,20 @@ NGINX_EOF
 	if [ -f /etc/init.d/nginx ]; then
 		/etc/init.d/nginx reload >/dev/null 2>&1 || /etc/init.d/nginx restart >/dev/null 2>&1
 	fi
-else
-	# --- UHTTPD MODE ---
-	uci -q get uhttpd.ariox >/dev/null || {
-		uci set uhttpd.ariox=uhttpd
-		uci add_list uhttpd.ariox.listen_http="0.0.0.0:6880"
-		uci add_list uhttpd.ariox.listen_http="[::]:6880"
-		uci set uhttpd.ariox.home="/www/ariox"
-		uci set uhttpd.ariox.cgi_prefix="/cgi-bin"
-		uci set uhttpd.ariox.max_requests="3"
-		uci commit uhttpd
-	}
+fi
+
+# 3. If uhttpd is installed/configured, register 100% isolated dedicated 6880 port HTTPS instance
+if [ -f /etc/config/uhttpd ]; then
+	WEB_PORT=$(uci -q get aria2.main.web_port 2>/dev/null || echo "6880")
+	uci -q delete uhttpd.ariox 2>/dev/null
+	uci -q set uhttpd.ariox=uhttpd
+	uci -q add_list uhttpd.ariox.listen_https="0.0.0.0:${WEB_PORT}" 2>/dev/null
+	uci -q add_list uhttpd.ariox.listen_https="[::]:${WEB_PORT}" 2>/dev/null
+	uci -q set uhttpd.ariox.home='/www/ariox'
+	uci -q set uhttpd.ariox.cert='/etc/ssl/ariox.crt'
+	uci -q set uhttpd.ariox.key='/etc/ssl/ariox.key'
+	uci -q set uhttpd.ariox.cgi_prefix='/cgi-bin'
+	uci -q commit uhttpd 2>/dev/null
 	if [ -f /etc/init.d/uhttpd ]; then
 		/etc/init.d/uhttpd restart >/dev/null 2>&1
 	fi

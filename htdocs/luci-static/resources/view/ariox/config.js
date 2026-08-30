@@ -120,9 +120,7 @@ var CBIArioxStatusControl = form.DummyValue.extend({
 		var isRunningState = false;
 		var isBusy = false;
 
-		function updateDom(isRunning) {
-			isRunningState = isRunning;
-
+		function getWebUrl() {
 			var webPort = uci.get('aria2', 'main', 'web_port') || '6880';
 			var secret = uci.get('aria2', 'main', 'rpc_secret') || '';
 			var sysLang = uci.get('luci', 'main', 'lang') || (L.env && L.env.lang) || 'auto';
@@ -131,7 +129,11 @@ var CBIArioxStatusControl = form.DummyValue.extend({
 			if (secret) queryParams.push('token=' + encodeURIComponent(secret));
 			if (sysLang) queryParams.push('lang=' + encodeURIComponent(sysLang));
 
-			var webUrl = 'http://' + window.location.hostname + ':' + webPort + '/' + (queryParams.length > 0 ? ('?' + queryParams.join('&')) : '');
+			return 'https://' + window.location.hostname + ':' + webPort + '/' + (queryParams.length > 0 ? ('?' + queryParams.join('&')) : '');
+		}
+
+		function updateDom(isRunning) {
+			isRunningState = isRunning;
 
 			var statusText = E('span', {
 				'style': 'font-weight: bold; font-style: italic; font-size: 14px; margin-right: 6px; ' +
@@ -146,12 +148,11 @@ var CBIArioxStatusControl = form.DummyValue.extend({
 				'disabled': isBusy ? true : null
 			}, isRunning ? _('Stop Service') : _('Start Service'));
 
-			var openBtn = isRunning ? E('a', {
+			var openBtn = isRunning ? E('button', {
+				'id': 'btn_open_ariox_web',
 				'class': 'btn cbi-button cbi-button-action',
-				'href': webUrl,
-				'target': '_blank',
-				'rel': 'noreferrer',
-				'style': 'text-decoration: none; display: inline-flex; align-items: center;'
+				'type': 'button',
+				'style': 'margin: 0; display: inline-flex; align-items: center;'
 			}, _('Open Web Interface')) : E('button', {
 				'class': 'btn cbi-button cbi-button-action',
 				'type': 'button',
@@ -162,6 +163,33 @@ var CBIArioxStatusControl = form.DummyValue.extend({
 		}
 
 		container.addEventListener('click', function(ev) {
+			var openTarget = ev.target.closest('#btn_open_ariox_web');
+			if (openTarget) {
+				ev.preventDefault();
+
+				var webUrl = getWebUrl();
+
+				// Step 1: Pre-allocate new window/tab synchronously to prevent popup blockers
+				var newWin = window.open('', '_blank');
+
+				// Step 2: Ensure server certificate sync & web reload finishes
+				fs.exec('/usr/bin/ariox-service', ['sync-cert']).then(function() {
+					// Step 3: Navigate target URL after server applies configuration
+					if (newWin && !newWin.closed) {
+						newWin.location.href = webUrl;
+					} else {
+						window.location.href = webUrl;
+					}
+				}).catch(function() {
+					if (newWin && !newWin.closed) {
+						newWin.location.href = webUrl;
+					} else {
+						window.location.href = webUrl;
+					}
+				});
+				return;
+			}
+
 			var btn = ev.target.closest('#btn_toggle_ariox_service');
 			if (!btn || isBusy) return;
 			ev.preventDefault();

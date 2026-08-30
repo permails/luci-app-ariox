@@ -7,7 +7,7 @@
 include $(TOPDIR)/rules.mk
 
 LUCI_TITLE:=LuCI Support for Ariox
-LUCI_DEPENDS:=+luci-base +aria2
+LUCI_DEPENDS:=+luci-base +aria2 +curl
 LUCI_PKGARCH:=all
 
 PKG_NAME:=luci-app-ariox

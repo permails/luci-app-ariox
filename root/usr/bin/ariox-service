@@ -8,7 +8,67 @@
 
 ACTION="$1"
 
+sync_web_ssl_cert() {
+    local cert=""
+    local key=""
+    local target_cert="/etc/ssl/ariox.crt"
+    local target_key="/etc/ssl/ariox.key"
+
+    mkdir -p /etc/ssl 2>/dev/null
+
+    # 1. Probe Nginx UCI SSL certificate configuration
+    if [ -f /etc/config/nginx ]; then
+        cert=$(uci -q get nginx._lan.ssl_certificate 2>/dev/null || uci -q get nginx.main.ssl_certificate 2>/dev/null)
+        key=$(uci -q get nginx._lan.ssl_certificate_key 2>/dev/null || uci -q get nginx.main.ssl_certificate_key 2>/dev/null)
+        if [ -z "$cert" ]; then
+            for s in $(uci -q show nginx 2>/dev/null | grep '\.ssl_certificate=' | cut -d. -f2 | cut -d= -f1 | sort -u); do
+                cert=$(uci -q get nginx."$s".ssl_certificate 2>/dev/null)
+                key=$(uci -q get nginx."$s".ssl_certificate_key 2>/dev/null)
+                [ -n "$cert" ] && [ -n "$key" ] && break
+            done
+        fi
+    fi
+
+    # 2. Probe uhttpd UCI SSL certificate configuration
+    if [ -z "$cert" ] && [ -f /etc/config/uhttpd ]; then
+        cert=$(uci -q get uhttpd.main.cert 2>/dev/null || uci -q get uhttpd.@uhttpd[0].cert 2>/dev/null)
+        key=$(uci -q get uhttpd.main.key 2>/dev/null || uci -q get uhttpd.@uhttpd[0].key 2>/dev/null)
+    fi
+
+    # 3. Check system default certificates
+    [ -z "$cert" ] && [ -f /etc/nginx/conf.d/_lan.crt ] && cert="/etc/nginx/conf.d/_lan.crt" && key="/etc/nginx/conf.d/_lan.key"
+    [ -z "$cert" ] && [ -f /etc/uhttpd.crt ] && cert="/etc/uhttpd.crt" && key="/etc/uhttpd.key"
+
+    local prev_target=""
+    [ -L "$target_cert" ] && prev_target=$(readlink "$target_cert" 2>/dev/null)
+
+    # 4. If system has HTTPS certificate -> follow the actual certificate
+    if [ -n "$cert" ] && [ -n "$key" ] && [ -f "$cert" ] && [ -f "$key" ]; then
+        if [ "$prev_target" != "$cert" ] || [ ! -e "$target_cert" ] || [ ! -L "$target_cert" ]; then
+            rm -f "$target_cert" "$target_key" 2>/dev/null
+            ln -sf "$cert" "$target_cert" 2>/dev/null
+            ln -sf "$key" "$target_key" 2>/dev/null
+            /etc/init.d/nginx reload >/dev/null 2>&1 || /etc/init.d/uhttpd reload >/dev/null 2>&1
+        fi
+    else
+        # If system is pure HTTP without certificates -> generate 2048-bit standalone self-signed certificate fallback
+        if [ ! -f "$target_cert" ] || [ ! -f "$target_key" ] || [ ! -s "$target_cert" ]; then
+            rm -f "$target_cert" "$target_key" 2>/dev/null
+            if command -v openssl >/dev/null 2>&1; then
+                openssl req -x509 -nodes -days 3650 -newkey rsa:2048 \
+                    -keyout "$target_key" -out "$target_cert" \
+                    -subj "/C=CN/ST=OpenWrt/L=LAN/O=Ariox/CN=openwrt.lan" >/dev/null 2>&1
+            elif command -v px5g >/dev/null 2>&1; then
+                px5g selfsigned -der -days 3650 -newkey rsa:2048 -key "$target_key" -out "$target_cert" >/dev/null 2>&1
+            fi
+            /etc/init.d/nginx reload >/dev/null 2>&1 || /etc/init.d/uhttpd reload >/dev/null 2>&1
+        fi
+    fi
+}
+
 prepare_env() {
+    sync_web_ssl_cert
+
     DIR=$(uci -q get aria2.main.dir 2>/dev/null)
     [ -z "$DIR" ] && DIR="/mnt/emmc0/download"
     USER=$(uci -q get aria2.main.user 2>/dev/null)
@@ -50,6 +110,10 @@ case "$ACTION" in
         else
             echo '{"running":false}'
         fi
+        ;;
+    sync-cert)
+        sync_web_ssl_cert
+        echo '{"success":true}'
         ;;
     *)
         echo '{"error":"invalid action"}'

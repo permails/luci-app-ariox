@@ -422,7 +422,7 @@ detailGid: 'Task GID',
     btnResumeAll: document.getElementById('btn-resume-all'),
     btnPauseAll: document.getElementById('btn-pause-all'),
     btnPurge: document.getElementById('btn-purge'),
-    navLogout: document.getElementById('nav-logout'),
+    navLogout: document.getElementById('btn-sidebar-logout') || document.getElementById('nav-logout'),
     brandLink: document.getElementById('brand-link'),
     searchInput: document.getElementById('search-input'),
     taskFilterHint: document.getElementById('task-filter-hint'),
@@ -1749,8 +1749,13 @@ detailGid: 'Task GID',
   }
 
   // Logout
-  if (el.navLogout) {
-    el.navLogout.addEventListener('click', function () {
+  var logoutButtons = [
+    document.getElementById('btn-sidebar-logout'),
+    document.getElementById('nav-logout')
+  ].filter(Boolean);
+
+  logoutButtons.forEach(function (btn) {
+    btn.addEventListener('click', function () {
       writeBackendLog('[AUTH-LOGOUT] User logged out and locked console');
       localStorage.removeItem('ariox_token');
       localStorage.removeItem('ariox_route');
@@ -1761,10 +1766,10 @@ detailGid: 'Task GID',
       el.headerActions.style.display = 'none';
       el.loginScreen.style.display = 'flex';
       if (el.loginUser) el.loginUser.value = '';
-      el.loginToken.value = '';
+      if (el.loginToken) el.loginToken.value = '';
       if (el.loginError) el.loginError.style.display = 'none';
     });
-  }
+  });
 
   // Sidebar Links
   document.querySelectorAll('.sidebar .nav-link[data-nav="tasks"]').forEach(function (link) {
