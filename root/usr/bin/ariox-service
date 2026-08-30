@@ -69,6 +69,28 @@ sync_web_ssl_cert() {
 prepare_env() {
     sync_web_ssl_cert
 
+    # Ensure username is unified to ariox
+    USER_CFG=$(uci -q get aria2.main.web_user 2>/dev/null)
+    [ -z "$USER_CFG" ] && uci -q set aria2.main.web_user='ariox'
+
+    # Auto-generate 10-character high-entropy token if rpc_secret is empty
+    SECRET=$(uci -q get aria2.main.rpc_secret 2>/dev/null)
+    if [ -z "$SECRET" ]; then
+        RAND_BASE=""
+        [ -f /proc/sys/kernel/random/uuid ] && RAND_BASE=$(tr -dc 'a-zA-Z0-9' < /proc/sys/kernel/random/uuid 2>/dev/null | cut -c 1-9)
+        [ -z "$RAND_BASE" ] && RAND_BASE=$(hexdump -n 5 -e '1/1 "%02x"' /dev/urandom 2>/dev/null)
+        [ -z "$RAND_BASE" ] && RAND_BASE="ax$(date +%s | cut -c 5-10)"
+
+        SPEC_SET="@#\$%&*!"
+        SPEC_IDX=$(( $(hexdump -n 1 -e '1/1 "%u"' /dev/urandom 2>/dev/null || date +%s) % 7 + 1 ))
+        RAND_SPEC=$(echo "$SPEC_SET" | cut -c "$SPEC_IDX")
+        [ -z "$RAND_SPEC" ] && RAND_SPEC="@"
+
+        RAND_TOKEN="$(echo "$RAND_BASE" | cut -c 1-5)${RAND_SPEC}$(echo "$RAND_BASE" | cut -c 6-9)"
+        uci -q set aria2.main.rpc_secret="$RAND_TOKEN"
+        uci -q commit aria2
+    fi
+
     DIR=$(uci -q get aria2.main.dir 2>/dev/null)
     [ -z "$DIR" ] && DIR="/mnt/emmc0/download"
     USER=$(uci -q get aria2.main.user 2>/dev/null)

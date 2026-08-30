@@ -1113,7 +1113,7 @@ detailGid: 'Task GID',
       state.token = customToken;
     }
 
-    var username = (el.loginUser && el.loginUser.value.trim()) || 'admin';
+    var username = (el.loginUser && el.loginUser.value.trim()) || 'ariox';
     var dict = I18N[currentLang] || I18N['zh-CN'];
 
     return rpc('getVersion')

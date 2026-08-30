@@ -62,14 +62,14 @@ msgstr "Web 控制台連接埠"
 msgid "The independent port used to access the Ariox Web Management UI."
 msgstr "用於獨立存取 Ariox Web 管理介面的服務連接埠（預設 6880）。"
 
-msgid "Admin Username"
-msgstr "管理員使用者名稱"
+msgid "Web Login Username"
+msgstr "Web 登入使用者名稱"
 
-msgid "Username for remote access to the Web Console, default admin."
-msgstr "遠端或獨立存取 Web 控制台的使用者名稱，預設為 admin。"
+msgid "Independent username for logging in to the Web Console."
+msgstr "獨立存取或登入 Web 控制台的使用者名稱。"
 
-msgid "Admin Password"
-msgstr "管理員密碼"
+msgid "Web Login Password"
+msgstr "Web 登入密碼"
 
 msgid "Password for remote or direct access to the Web Console. Clicking \"Open Web Interface\" in LuCI will automatically log in."
 msgstr "獨立存取 Web 控制台的存取密碼。從 LuCI 管理頁點擊「開啟 Web 管理介面」時會自動免密碼登入。"

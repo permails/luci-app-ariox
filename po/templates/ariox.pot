@@ -62,13 +62,13 @@ msgstr ""
 msgid "The independent port used to access the Ariox Web Management UI."
 msgstr ""
 
-msgid "Admin Username"
+msgid "Web Login Username"
 msgstr ""
 
-msgid "Username for remote access to the Web Console, default admin."
+msgid "Independent username for logging in to the Web Console."
 msgstr ""
 
-msgid "Admin Password"
+msgid "Web Login Password"
 msgstr ""
 
 msgid "Password for remote or direct access to the Web Console. Clicking \"Open Web Interface\" in LuCI will automatically log in."

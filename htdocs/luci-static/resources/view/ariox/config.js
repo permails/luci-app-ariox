@@ -537,14 +537,15 @@ return view.extend({
 			_('Open or close external remote WAN access for the configured Web Console port.')
 		);
 
-		// 6. Admin Username & Password
-		o = s.taboption('general', form.Value, 'web_user', _('Admin Username'), 
-			_('Username for remote access to the Web Console, default admin.')
+		// 6. Web Login Username & Password
+		o = s.taboption('general', form.Value, 'web_user', _('Web Login Username'),
+			_('Independent username for logging in to the Web Console.')
 		);
-		o.default = 'admin';
+		o.placeholder = 'ariox';
+		o.default = 'ariox';
 		o.rmempty = false;
 
-		o = s.taboption('general', form.Value, 'rpc_secret', _('Admin Password'), 
+		o = s.taboption('general', form.Value, 'rpc_secret', _('Web Login Password'),
 			_('Password for remote or direct access to the Web Console. Clicking "Open Web Interface" in LuCI will automatically log in.')
 		);
 		o.password = true;

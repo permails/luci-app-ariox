@@ -205,24 +205,33 @@ uci set aria2.main.enable_logging="1"
 uci set aria2.main.log="/var/log/aria2.log"
 uci set aria2.main.log_level="notice"
 # Optimize Aria2 for redirects, SSL handshake and modern user agents
-uci set aria2.main.check_certificate="0"
-uci set aria2.main.content_disposition_default_utf8="1"
+uci set aria2.main.check_certificate="false"
 uci set aria2.main.user_agent="Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/128.0.0.0 Safari/537.36"
 
 # Web Management Console port
 WEB_PORT=$(uci -q get aria2.main.web_port)
 [ -z "$WEB_PORT" ] && uci set aria2.main.web_port="6880"
 
-# Admin username
+# 1. Default username unified to ariox
 WEB_USER=$(uci -q get aria2.main.web_user)
-[ -z "$WEB_USER" ] && uci set aria2.main.web_user="admin"
+[ -z "$WEB_USER" ] && uci set aria2.main.web_user="ariox"
 
-# Admin password initialization
+# 2. Generate 10-character high-entropy mixed password/RPC token on first boot
 SECRET=$(uci -q get aria2.main.rpc_secret)
 if [ -z "$SECRET" ]; then
-	RANDOM_TOKEN=$(hexdump -n 6 -e '1/1 "%02x"' /dev/urandom)
+	RAND_BASE=""
+	[ -f /proc/sys/kernel/random/uuid ] && RAND_BASE=$(tr -dc 'a-zA-Z0-9' < /proc/sys/kernel/random/uuid 2>/dev/null | cut -c 1-9)
+	[ -z "$RAND_BASE" ] && RAND_BASE=$(hexdump -n 5 -e '1/1 "%02x"' /dev/urandom 2>/dev/null)
+	[ -z "$RAND_BASE" ] && RAND_BASE="ax$(date +%s | cut -c 5-10)"
+
+	SPEC_SET="@#\$%&*!"
+	SPEC_IDX=$(( $(hexdump -n 1 -e '1/1 "%u"' /dev/urandom 2>/dev/null || date +%s) % 7 + 1 ))
+	RAND_SPEC=$(echo "$SPEC_SET" | cut -c "$SPEC_IDX")
+	[ -z "$RAND_SPEC" ] && RAND_SPEC="@"
+
+	RAND_TOKEN="$(echo "$RAND_BASE" | cut -c 1-5)${RAND_SPEC}$(echo "$RAND_BASE" | cut -c 6-9)"
 	uci set aria2.main.rpc_auth_method='token'
-	uci set aria2.main.rpc_secret="$RANDOM_TOKEN"
+	uci set aria2.main.rpc_secret="$RAND_TOKEN"
 fi
 
 uci commit aria2
