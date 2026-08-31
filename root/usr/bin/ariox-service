@@ -66,8 +66,97 @@ sync_web_ssl_cert() {
     fi
 }
 
+WEB_STORAGE_JSON="/www/ariox/storage.json"
+
+generate_storage_json() {
+    mkdir -p "$(dirname "$WEB_STORAGE_JSON")" 2>/dev/null
+    df -k | awk '
+    BEGIN {
+        printf "[";
+        first = 1;
+    }
+    NR > 1 {
+        total = $2; avail = $4; mount = $6; fs = $1;
+        if (mount ~ /^(\/rom|\/tmp|\/overlay|\/dev|\/sys|\/proc|\/run|\/var|\/opt|\/opt\/.*)/ || mount == "/") next;
+        if (fs ~ /^(overlay|tmpfs|none|devpts)/) next;
+        if (total >= 4194304) {
+            totalGB = sprintf("%.1f", total / 1048576);
+            availGB = sprintf("%.1f", avail / 1048576);
+            targetDir = mount "/download";
+            
+            pri = 4;
+            typeTag = "Storage";
+            if (mount ~ /hdd/ || fs ~ /nvme/) { typeTag = "HDD"; pri = 1; }
+            else if (mount ~ /udisk/) { typeTag = "U-Disk"; pri = 2; }
+            else if (mount ~ /emmc/ || fs ~ /mmcblk/) { typeTag = "EMMC"; pri = 3; }
+            else if (fs ~ /sd[a-z][0-9]/) { typeTag = "HDD"; pri = 1; }
+
+            label = sprintf("%s (%s GB free · %s)", targetDir, availGB, typeTag);
+
+            if (!first) printf ",";
+            printf "\n  {\"targetDir\":\"%s\",\"mount\":\"%s\",\"fs\":\"%s\",\"totalGB\":\"%s\",\"availGB\":\"%s\",\"typeTag\":\"%s\",\"priority\":%d,\"label\":\"%s\"}",
+                   targetDir, mount, fs, totalGB, availGB, typeTag, pri, label;
+            first = 0;
+        }
+    }
+    END {
+        printf "\n]\n";
+    }' > "$WEB_STORAGE_JSON" 2>/dev/null
+}
+
+detect_best_storage() {
+    local detected=""
+    for mount in $(df -k | awk 'NR>1 && $2 >= 4194304 {print $6}'); do
+        case "$mount" in
+            /mnt/hdd*)
+                detected="${mount%/}/download"
+                break
+                ;;
+        esac
+    done
+
+    if [ -z "$detected" ]; then
+        for mount in $(df -k | awk 'NR>1 && $2 >= 4194304 {print $6}'); do
+            case "$mount" in
+                /mnt/udisk*)
+                    detected="${mount%/}/download"
+                    break
+                    ;;
+            esac
+        done
+    fi
+
+    if [ -z "$detected" ]; then
+        for mount in $(df -k | awk 'NR>1 && $2 >= 4194304 {print $6}'); do
+            case "$mount" in
+                /mnt/emmc*|/mnt/sd*|/mnt/data*)
+                    detected="${mount%/}/download"
+                    break
+                    ;;
+            esac
+        done
+    fi
+
+    if [ -z "$detected" ]; then
+        detected=$(df -k | awk '
+        NR > 1 {
+            total = $2; mount = $6; fs = $1;
+            if (mount ~ /^(\/rom|\/tmp|\/overlay|\/dev|\/sys|\/proc|\/run|\/var|\/opt|\/opt\/.*)/ || mount == "/") next;
+            if (fs ~ /^(overlay|tmpfs|none|devpts)/) next;
+            if (total >= 4194304) {
+                print mount "/download";
+                exit;
+            }
+        }')
+    fi
+
+    [ -z "$detected" ] && detected="/mnt/emmc0/download"
+    echo "$detected"
+}
+
 prepare_env() {
     sync_web_ssl_cert
+    generate_storage_json
 
     # Ensure username is unified to ariox
     USER_CFG=$(uci -q get aria2.main.web_user 2>/dev/null)
@@ -92,6 +181,17 @@ prepare_env() {
     fi
 
     DIR=$(uci -q get aria2.main.dir 2>/dev/null)
+    REAL_STORAGE=$(detect_best_storage)
+
+    # If unconfigured or points to invalid/RAM path or unmounted path, strictly force to best real storage partition
+    if [ -z "$DIR" ] || echo "$DIR" | grep -Eq '^/tmp|^/var/etc' || [ ! -d "$(dirname "$DIR")" ]; then
+        if [ -n "$REAL_STORAGE" ]; then
+            DIR="$REAL_STORAGE"
+            uci -q set aria2.main.dir="$DIR"
+            uci -q commit aria2
+        fi
+    fi
+
     [ -z "$DIR" ] && DIR="/mnt/emmc0/download"
     USER=$(uci -q get aria2.main.user 2>/dev/null)
     [ -z "$USER" ] && USER="aria2"
@@ -132,6 +232,10 @@ case "$ACTION" in
         else
             echo '{"running":false}'
         fi
+        ;;
+    probe-storage)
+        generate_storage_json
+        cat "$WEB_STORAGE_JSON" 2>/dev/null || echo "[]"
         ;;
     sync-cert)
         sync_web_ssl_cert
