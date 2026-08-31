@@ -34,9 +34,14 @@ for param in $(echo "$QUERY_STRING" | tr '&' ' '); do
     esac
 done
 
+# Extract client remote IP
+client_ip="${HTTP_X_FORWARDED_FOR:-${HTTP_X_REAL_IP:-$REMOTE_ADDR}}"
+client_ip=$(echo "$client_ip" | awk -F',' '{print $1}' | tr -d ' \t\r\n')
+[ -z "$client_ip" ] && client_ip="127.0.0.1"
+
 # Action = lang
 if [ "$action" = "lang" ]; then
-    sys_lang=$(uci get luci.main.lang 2>/dev/null || echo "auto")
+    sys_lang=$(uci -q get luci.main.lang 2>/dev/null || echo "auto")
     printf '{"success":true,"lang":"%s"}\n' "$sys_lang"
     exit 0
 fi
@@ -51,9 +56,34 @@ fi
 # Action = write
 if [ "$action" = "write" ] && [ -n "$msg" ]; then
     decoded=$(printf '%b' "${msg//%/\\x}" 2>/dev/null || echo "$msg")
+    
+    # Standardize security audit logs with client IP for brute-force defense (fail2ban/banip/firewall)
+    case "$decoded" in
+        *"[AUTH-FAILED]"*)
+            if ! echo "$decoded" | grep -qi "from "; then
+                decoded=$(echo "$decoded" | sed "s/login rejected/login rejected from $client_ip/g")
+            fi
+            ;;
+        *"[AUTH-SUCCESS]"*)
+            if ! echo "$decoded" | grep -qi "from "; then
+                decoded=$(echo "$decoded" | sed "s/logged in successfully/logged in successfully from $client_ip/g")
+            fi
+            ;;
+        *"[AUTH-LOGOUT]"*)
+            if ! echo "$decoded" | grep -qi "from "; then
+                decoded="$decoded from $client_ip"
+            fi
+            ;;
+        *"[SECURITY-ALERT]"*)
+            if ! echo "$decoded" | grep -qi "from "; then
+                decoded="$decoded from $client_ip"
+            fi
+            ;;
+    esac
+
     now=$(date '+%Y-%m-%d %H:%M:%S')
     printf "%s [ARIOX-WEB] %s\n" "$now" "$decoded" >> "$LOG_FILE" 2>/dev/null
-    echo '{"success":true}'
+    printf '{"success":true,"ip":"%s"}\n' "$client_ip"
     exit 0
 fi
 

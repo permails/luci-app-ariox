@@ -59,12 +59,18 @@
   <div class="login-wrapper" id="login-screen" style="display:none">
     <div class="login-card">
       <div class="login-header">
-        <div class="login-logo-box">
-          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.3"><path d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/></svg>
+        <div style="display:flex;align-items:center;gap:14px">
+          <div class="login-logo-box">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.3"><path d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/></svg>
+          </div>
+          <div>
+            <h3 class="login-title" data-i18n="loginTitle">Ariox 控制台认证</h3>
+          </div>
         </div>
-        <div>
-          <h3 class="login-title" data-i18n="loginTitle">Ariox 控制台认证</h3>
-        </div>
+        <button type="button" class="btn-lang" id="btn-login-lang-toggle" title="Switch Language / 切换语言" style="margin-left:auto">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg>
+          <span id="login-lang-label">EN</span>
+        </button>
       </div>
 
       <div class="login-body">

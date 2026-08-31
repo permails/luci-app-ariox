@@ -304,20 +304,47 @@ detailGid: 'Task GID',
     }
   };
 
-  // Determine initial language (OpenWrt LuCI Priority & Sync)
+  // --- Language Detection & Normalization Helper (OpenWrt LuCI Priority & Sync) ---
+  function normalizeLang(langStr) {
+    if (!langStr) return '';
+    var l = String(langStr).toLowerCase().trim();
+    if (l === 'auto' || l === 'default') return '';
+    if (l.indexOf('zh') !== -1 || l.indexOf('cn') !== -1 || l.indexOf('hans') !== -1 || l.indexOf('hant') !== -1) {
+      return 'zh-CN';
+    }
+    if (l.indexOf('en') !== -1) {
+      return 'en';
+    }
+    return '';
+  }
+
+  function detectBrowserLang() {
+    var navLangs = navigator.languages || [navigator.language || navigator.userLanguage || ''];
+    for (var i = 0; i < navLangs.length; i++) {
+      var resolved = normalizeLang(navLangs[i]);
+      if (resolved) return resolved;
+    }
+    return 'zh-CN';
+  }
+
   var urlParams = new URLSearchParams(window.location.search);
   var urlLang = urlParams.get('lang');
   var storedLang = localStorage.getItem('ariox_lang');
-  var browserLang = (navigator.language || '').toLowerCase().indexOf('zh') !== -1 ? 'zh-CN' : 'en';
 
   var currentLang = 'zh-CN';
   if (urlLang) {
-    currentLang = (urlLang.indexOf('zh') !== -1) ? 'zh-CN' : 'en';
-    localStorage.setItem('ariox_lang', currentLang);
+    var normUrl = normalizeLang(urlLang);
+    if (normUrl) {
+      currentLang = normUrl;
+      localStorage.setItem('ariox_lang', currentLang);
+    } else {
+      currentLang = detectBrowserLang();
+    }
   } else if (storedLang) {
-    currentLang = storedLang;
+    var normStored = normalizeLang(storedLang);
+    currentLang = normStored || detectBrowserLang();
   } else {
-    currentLang = browserLang;
+    currentLang = detectBrowserLang();
   }
 
   var TAB_TITLES = {
@@ -407,6 +434,8 @@ detailGid: 'Task GID',
     appSidebar: document.getElementById('app-sidebar'),
     btnLangToggle: document.getElementById('btn-lang-toggle'),
     langLabel: document.getElementById('lang-label'),
+    btnLoginLangToggle: document.getElementById('btn-login-lang-toggle'),
+    loginLangLabel: document.getElementById('login-lang-label'),
     loginScreen: document.getElementById('login-screen'),
     loginUser: document.getElementById('login-user'),
     loginToken: document.getElementById('login-token'),
@@ -532,6 +561,7 @@ detailGid: 'Task GID',
     });
 
     if (el.langLabel) el.langLabel.textContent = dict.langLabel;
+    if (el.loginLangLabel) el.loginLangLabel.textContent = dict.langLabel;
 
     // Placeholders
     if (el.searchInput) {
@@ -608,12 +638,17 @@ detailGid: 'Task GID',
     }
   }
 
-  // Language Toggle Button
+  // Language Toggle Buttons (Header & Login Screen)
+  function toggleAppLanguage() {
+    var nextLang = (currentLang === 'zh-CN') ? 'en' : 'zh-CN';
+    applyLanguage(nextLang);
+  }
+
   if (el.btnLangToggle) {
-    el.btnLangToggle.addEventListener('click', function () {
-      var nextLang = (currentLang === 'zh-CN') ? 'en' : 'zh-CN';
-      applyLanguage(nextLang);
-    });
+    el.btnLangToggle.addEventListener('click', toggleAppLanguage);
+  }
+  if (el.btnLoginLangToggle) {
+    el.btnLoginLangToggle.addEventListener('click', toggleAppLanguage);
   }
 
   // --- RPC Client ---
@@ -2024,13 +2059,13 @@ detailGid: 'Task GID',
   // --- Initialize App & Apply Language ---
   applyLanguage(currentLang);
   // Background OpenWrt System Language Auto-Sync
-  if (!urlLang) {
+  if (!urlLang && !storedLang) {
     fetch('/cgi-bin/ariox-log?action=lang')
       .then(function (res) { return res.json(); })
       .then(function (data) {
-        if (data && data.lang && !storedLang) {
-          var sysLang = (data.lang.indexOf('zh') !== -1) ? 'zh-CN' : 'en';
-          if (sysLang !== currentLang) {
+        if (data && data.lang) {
+          var sysLang = normalizeLang(data.lang);
+          if (sysLang && sysLang !== currentLang) {
             applyLanguage(sysLang);
           }
         }

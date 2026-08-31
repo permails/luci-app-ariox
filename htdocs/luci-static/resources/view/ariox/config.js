@@ -123,7 +123,11 @@ var CBIArioxStatusControl = form.DummyValue.extend({
 		function getWebUrl() {
 			var webPort = uci.get('aria2', 'main', 'web_port') || '6880';
 			var secret = uci.get('aria2', 'main', 'rpc_secret') || '';
-			var sysLang = uci.get('luci', 'main', 'lang') || (L.env && L.env.lang) || 'auto';
+			var sysLang = (L.env && L.env.lang && L.env.lang !== 'auto') ? L.env.lang : (uci.get('luci', 'main', 'lang') || 'auto');
+			if (sysLang === 'auto') {
+				var navLang = (navigator.language || '').toLowerCase();
+				sysLang = (navLang.indexOf('zh') !== -1) ? 'zh-CN' : 'en';
+			}
 
 			var queryParams = [];
 			if (secret) queryParams.push('token=' + encodeURIComponent(secret));
