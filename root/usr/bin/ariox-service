@@ -14,6 +14,25 @@ sync_web_ssl_cert() {
     local target_cert="/etc/ssl/ariox.crt"
     local target_key="/etc/ssl/ariox.key"
 
+    # Preserve certificate managed by cert deploy rules if already installed on disk
+    if [ -f /etc/config/cert ] && [ -s "$target_cert" ] && [ -s "$target_key" ]; then
+        local cert_deploy_sec
+        for cert_deploy_sec in $(uci -q show cert 2>/dev/null | awk -v tc="'$target_cert'" '
+            {
+                eq = index($0, "=");
+                if (eq <= 0) next;
+                lhs = substr($0, 1, eq - 1);
+                rhs = substr($0, eq + 1);
+                if (rhs != tc) next;
+                if (sub(/^cert\./, "", lhs) && (sub(/\.fullchain_path$/, "", lhs) || sub(/\.cert_path$/, "", lhs) || sub(/\.combined_path$/, "", lhs)))
+                    print lhs;
+            }' | sort -u); do
+            if [ "$(uci -q get cert."$cert_deploy_sec".enabled 2>/dev/null)" != "0" ]; then
+                return 0
+            fi
+        done
+    fi
+
     mkdir -p /etc/ssl 2>/dev/null
 
     # 1. Probe Nginx UCI SSL certificate configuration
