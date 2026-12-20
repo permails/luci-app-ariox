@@ -8,40 +8,128 @@
 
 ACTION="$1"
 PORT="$2"
-[ -z "$PORT" ] && PORT=$(uci -q get aria2.main.web_port || echo "6880")
+CFG_PORT=$(uci -q get aria2.main.web_port 2>/dev/null)
+[ -z "$CFG_PORT" ] && CFG_PORT="6880"
+[ -z "$PORT" ] && PORT="$CFG_PORT"
 
-find_rule_section() {
-    # Check named section first
-    if [ "$(uci -q get firewall.Allow_Ariox_Web)" = "rule" ]; then
-        echo "Allow_Ariox_Web"
-        return
-    fi
-    # Search anonymous sections
-    for s in $(uci -q show firewall | grep "name='Allow-Ariox-Web'" | cut -d. -f2 | cut -d= -f1); do
-        echo "$s"
-        return
-    done
+# Find all firewall rule sections governing Ariox WAN access:
+# 1) Explicit Ariox rule section/name (Allow_Ariox_Web / Allow-Ariox-Web)
+# 2) Any wan->ACCEPT TCP/all rule targeting the Ariox web port
+find_matching_sections() {
+    uci -q show firewall 2>/dev/null | awk -v port="$PORT" -v cfg_port="$CFG_PORT" '
+    function stripq(v,   q) {
+        q = sprintf("%c", 39);
+        if (substr(v, 1, 1) == q && substr(v, length(v), 1) == q) {
+            return substr(v, 2, length(v) - 2);
+        }
+        return v;
+    }
+    function proto_has_tcp(p,   n, arr, idx) {
+        if (p == "" || p == "all" || p == "any") return 1;
+        n = split(p, arr, /[[:space:]]+/);
+        for (idx = 1; idx <= n; idx++) {
+            if (arr[idx] == "tcp" || arr[idx] == "6" || arr[idx] == "all") return 1;
+        }
+        return 0;
+    }
+    function port_matches(dp, target,   n, arr, idx) {
+        if (dp == "" || target == "") return 0;
+        if (dp == target) return 1;
+        n = split(dp, arr, /[[:space:]]+/);
+        for (idx = 1; idx <= n; idx++) {
+            if (arr[idx] == target) return 1;
+        }
+        return 0;
+    }
+    {
+        eq = index($0, "=");
+        if (eq <= 0) next;
+        lhs = substr($0, 1, eq - 1);
+        rhs = stripq(substr($0, eq + 1));
+
+        if (lhs !~ /^firewall\./) next;
+        rest = substr(lhs, 10);
+        dot = index(rest, ".");
+        if (dot == 0) {
+            sec = rest;
+            if (rhs == "rule") {
+                is_rule[sec] = 1;
+                order[++cnt] = sec;
+            }
+        } else {
+            sec = substr(rest, 1, dot - 1);
+            opt = substr(rest, dot + 1);
+            if (opt == "name") r_name[sec] = rhs;
+            else if (opt == "src") r_src[sec] = rhs;
+            else if (opt == "target") r_target[sec] = rhs;
+            else if (opt == "dest_port") r_dport[sec] = rhs;
+            else if (opt == "proto") r_proto[sec] = rhs;
+            else if (opt == "enabled") r_enabled[sec] = rhs;
+        }
+    }
+    END {
+        for (i = 1; i <= cnt; i++) {
+            s = order[i];
+            if (!is_rule[s]) continue;
+            matched = 0;
+            if (s == "Allow_Ariox_Web" || r_name[s] == "Allow-Ariox-Web") {
+                matched = 1;
+            } else if (r_src[s] == "wan" && r_target[s] == "ACCEPT" && proto_has_tcp(r_proto[s])) {
+                if (port_matches(r_dport[s], port) || port_matches(r_dport[s], cfg_port)) {
+                    matched = 1;
+                }
+            }
+            if (matched && !seen[s]++) {
+                en = r_enabled[s];
+                # In OpenWrt firewall, omitted enabled option defaults to enabled (1)
+                active = (en == "0" || en == "false" || en == "no" || en == "off") ? 0 : 1;
+                dp_safe = r_dport[s];
+                gsub(/[[:space:]]+/, ",", dp_safe);
+                print s "|" active "|" dp_safe;
+            }
+        }
+    }'
 }
 
-SEC=$(find_rule_section)
+get_firewall_status() {
+    local any_open=0
+    local active_port="$PORT"
+    local line sec active dp
+    for line in $(find_matching_sections); do
+        sec="${line%%|*}"
+        line="${line#*|}"
+        active="${line%%|*}"
+        dp="${line#*|}"
+        if [ "$active" = "1" ]; then
+            any_open=1
+            [ -n "$dp" ] && active_port="$dp"
+            break
+        fi
+    done
+    if [ "$any_open" = "1" ]; then
+        echo "{\"open\":true,\"port\":\"$active_port\"}"
+        return 0
+    fi
+    echo "{\"open\":false,\"port\":\"$PORT\"}"
+    return 1
+}
 
 case "$ACTION" in
     status)
-        if [ -n "$SEC" ]; then
-            ENABLED=$(uci -q get firewall."$SEC".enabled)
-            RULE_PORT=$(uci -q get firewall."$SEC".dest_port)
-            [ -z "$RULE_PORT" ] && RULE_PORT="$PORT"
-            
-            if [ "$ENABLED" = "1" ]; then
-                echo "{\"open\":true,\"port\":\"$RULE_PORT\"}"
-                exit 0
-            fi
-        fi
-        echo "{\"open\":false,\"port\":\"$PORT\"}"
+        get_firewall_status || true
         ;;
     open)
-        [ -z "$SEC" ] && SEC="Allow_Ariox_Web"
-        uci -q batch <<EOF
+        SEC="Allow_Ariox_Web"
+        if [ "$(uci -q get firewall.Allow_Ariox_Web)" != "rule" ]; then
+            for line in $(find_matching_sections); do
+                s="${line%%|*}"
+                if [ -n "$s" ]; then
+                    SEC="$s"
+                    break
+                fi
+            done
+        fi
+        if ! uci -q batch <<EOF
 set firewall.$SEC=rule
 set firewall.$SEC.name='Allow-Ariox-Web'
 set firewall.$SEC.src='wan'
@@ -51,18 +139,46 @@ set firewall.$SEC.target='ACCEPT'
 set firewall.$SEC.enabled='1'
 commit firewall
 EOF
-        /etc/init.d/firewall reload >/dev/null 2>&1
+        then
+            echo "{\"success\":false,\"open\":false,\"port\":\"$PORT\",\"error\":\"uci commit failed\"}"
+            exit 1
+        fi
+        if ! /etc/init.d/firewall reload >/dev/null 2>&1; then
+            echo "{\"success\":false,\"open\":false,\"port\":\"$PORT\",\"error\":\"firewall reload failed\"}"
+            exit 1
+        fi
         echo "{\"success\":true,\"open\":true,\"port\":\"$PORT\"}"
         ;;
     close)
-        if [ -n "$SEC" ]; then
-            uci -q set firewall."$SEC".enabled='0'
-            uci -q commit firewall
-            /etc/init.d/firewall reload >/dev/null 2>&1
+        MATCHES=$(find_matching_sections)
+        CHANGED=0
+        for line in $MATCHES; do
+            sec="${line%%|*}"
+            line="${line#*|}"
+            active="${line%%|*}"
+            if [ -n "$sec" ] && [ "$active" = "1" ]; then
+                uci -q set firewall."$sec".enabled='0'
+                CHANGED=1
+            fi
+        done
+        if [ "$CHANGED" = "1" ]; then
+            if ! uci -q commit firewall; then
+                echo "{\"success\":false,\"open\":true,\"port\":\"$PORT\",\"error\":\"uci commit failed\"}"
+                exit 1
+            fi
+            if ! /etc/init.d/firewall reload >/dev/null 2>&1; then
+                echo "{\"success\":false,\"open\":true,\"port\":\"$PORT\",\"error\":\"firewall reload failed\"}"
+                exit 1
+            fi
+        fi
+        if get_firewall_status >/dev/null 2>&1; then
+            echo "{\"success\":false,\"open\":true,\"port\":\"$PORT\",\"error\":\"rule still active\"}"
+            exit 1
         fi
         echo "{\"success\":true,\"open\":false,\"port\":\"$PORT\"}"
         ;;
     *)
         echo "{\"error\":\"invalid action\"}"
+        exit 1
         ;;
 esac

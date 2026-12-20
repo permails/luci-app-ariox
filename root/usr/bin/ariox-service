@@ -85,7 +85,125 @@ sync_web_ssl_cert() {
     fi
 }
 
-WEB_STORAGE_JSON="/www/ariox/storage.json"
+WEB_STORAGE_JSON="/usr/share/ariox/public_html/storage.json"
+ARIOX_WEB_ROOT="/usr/share/ariox/public_html"
+ARIOX_NGINX_CONF="/etc/nginx/conf.d/ariox.conf"
+
+get_web_port() {
+    local p
+    p=$(uci -q get aria2.main.web_port 2>/dev/null)
+    case "$p" in
+        ''|*[!0-9]*) p="6880" ;;
+    esac
+    if [ "$p" -lt 1 ] || [ "$p" -gt 65535 ] 2>/dev/null; then
+        p="6880"
+    fi
+    echo "$p"
+}
+
+is_aria2_running() {
+    /etc/init.d/aria2 status 2>/dev/null | grep -q "running" && return 0
+    pgrep -f "/usr/bin/aria2c" >/dev/null 2>&1 && return 0
+    return 1
+}
+
+reload_active_webservers() {
+    if [ -x /etc/init.d/nginx ] && pgrep nginx >/dev/null 2>&1; then
+        /etc/init.d/nginx reload >/dev/null 2>&1 || /etc/init.d/nginx restart >/dev/null 2>&1
+    fi
+    if [ -x /etc/init.d/uhttpd ] && pgrep uhttpd >/dev/null 2>&1; then
+        /etc/init.d/uhttpd restart >/dev/null 2>&1 || /etc/init.d/uhttpd reload >/dev/null 2>&1
+    fi
+}
+
+enable_web_server() {
+    local web_port
+    web_port=$(get_web_port)
+
+    # Never expose Ariox UI under LuCI's /www document root
+    rm -rf /www/ariox 2>/dev/null
+    mkdir -p "$ARIOX_WEB_ROOT" 2>/dev/null
+    [ -d /www/cgi-bin ] && ln -sf /www/cgi-bin "$ARIOX_WEB_ROOT/cgi-bin" 2>/dev/null
+
+    sync_web_ssl_cert
+
+    if [ -d /etc/nginx ] || [ -x /usr/sbin/nginx ] || [ -x /usr/bin/nginx ] || [ -f /etc/init.d/nginx ]; then
+        mkdir -p /etc/nginx/conf.d 2>/dev/null
+        rm -f "${ARIOX_NGINX_CONF}.disabled" 2>/dev/null
+        cat << NGINX_EOF > "$ARIOX_NGINX_CONF"
+#
+# Copyright (C) 2026 permails <logo@permails.com>
+#
+# This is free software, licensed under the MIT License.
+#
+
+server {
+    listen ${web_port} ssl default_server;
+    listen [::]:${web_port} ssl default_server;
+    server_name _;
+
+    ssl_certificate /etc/ssl/ariox.crt;
+    ssl_certificate_key /etc/ssl/ariox.key;
+    ssl_session_timeout 1d;
+    ssl_session_cache shared:ArioxSSL:10m;
+    ssl_protocols TLSv1.2 TLSv1.3;
+
+    # Automatic upgrade from plain HTTP to HTTPS
+    error_page 497 =301 https://\$host:\$server_port\$request_uri;
+
+    root /usr/share/ariox/public_html;
+    index index.html;
+
+    add_header Cache-Control "no-store, no-cache, must-revalidate" always;
+
+    location /jsonrpc {
+        proxy_pass http://127.0.0.1:6800/jsonrpc;
+        proxy_http_version 1.1;
+        proxy_set_header Upgrade \$http_upgrade;
+        proxy_set_header Connection "Upgrade";
+        proxy_set_header Host \$host;
+    }
+
+    location /cgi-bin/ {
+        include uwsgi_params;
+        uwsgi_param SERVER_ADDR \$server_addr;
+        uwsgi_modifier1 9;
+        uwsgi_pass unix:////var/run/luci-webui.socket;
+    }
+}
+NGINX_EOF
+        if [ -f /etc/init.d/nginx ] && (pgrep nginx >/dev/null 2>&1 || /etc/init.d/nginx enabled >/dev/null 2>&1); then
+            /etc/init.d/nginx reload >/dev/null 2>&1 || /etc/init.d/nginx restart >/dev/null 2>&1
+        fi
+    fi
+
+    if [ -f /etc/config/uhttpd ]; then
+        if pgrep uhttpd >/dev/null 2>&1 || { [ -x /etc/init.d/uhttpd ] && /etc/init.d/uhttpd enabled >/dev/null 2>&1 && ! pgrep nginx >/dev/null 2>&1; }; then
+            uci -q delete uhttpd.ariox 2>/dev/null
+            uci -q set uhttpd.ariox=uhttpd
+            uci -q add_list uhttpd.ariox.listen_https="0.0.0.0:${web_port}" 2>/dev/null
+            uci -q add_list uhttpd.ariox.listen_https="[::]:${web_port}" 2>/dev/null
+            uci -q set uhttpd.ariox.home='/usr/share/ariox/public_html'
+            uci -q set uhttpd.ariox.cert='/etc/ssl/ariox.crt'
+            uci -q set uhttpd.ariox.key='/etc/ssl/ariox.key'
+            uci -q set uhttpd.ariox.cgi_prefix='/cgi-bin'
+            uci -q commit uhttpd 2>/dev/null
+            [ -f /etc/init.d/uhttpd ] && /etc/init.d/uhttpd restart >/dev/null 2>&1
+        fi
+    fi
+}
+
+disable_web_server() {
+    rm -rf /www/ariox 2>/dev/null
+    rm -f "$ARIOX_NGINX_CONF" "${ARIOX_NGINX_CONF}.disabled" 2>/dev/null
+
+    if [ -f /etc/config/uhttpd ] && uci -q get uhttpd.ariox >/dev/null 2>&1; then
+        uci -q delete uhttpd.ariox 2>/dev/null
+        uci -q commit uhttpd 2>/dev/null
+    fi
+
+    reload_active_webservers
+}
 
 generate_storage_json() {
     mkdir -p "$(dirname "$WEB_STORAGE_JSON")" 2>/dev/null
@@ -227,9 +345,11 @@ case "$ACTION" in
         /etc/init.d/aria2 enable >/dev/null 2>&1
         /etc/init.d/aria2 restart >/dev/null 2>&1
         sleep 1
-        if /etc/init.d/aria2 status | grep -q "running"; then
+        if is_aria2_running; then
+            enable_web_server
             echo '{"success":true,"running":true}'
         else
+            disable_web_server
             echo '{"success":false,"running":false}'
         fi
         ;;
@@ -238,15 +358,27 @@ case "$ACTION" in
         uci -q commit aria2
         /etc/init.d/aria2 disable >/dev/null 2>&1
         /etc/init.d/aria2 stop >/dev/null 2>&1
+        sleep 1
+        for pid in $(pgrep -f "/usr/bin/aria2c" 2>/dev/null); do
+            kill "$pid" 2>/dev/null
+        done
+        disable_web_server
         echo '{"success":true,"running":false}'
         ;;
     restart)
         prepare_env
         /etc/init.d/aria2 restart >/dev/null 2>&1
-        echo '{"success":true}'
+        sleep 1
+        if is_aria2_running; then
+            enable_web_server
+            echo '{"success":true,"running":true}'
+        else
+            disable_web_server
+            echo '{"success":false,"running":false}'
+        fi
         ;;
     status)
-        if /etc/init.d/aria2 status | grep -q "running"; then
+        if is_aria2_running; then
             echo '{"running":true}'
         else
             echo '{"running":false}'
@@ -258,6 +390,22 @@ case "$ACTION" in
         ;;
     sync-cert)
         sync_web_ssl_cert
+        echo '{"success":true}'
+        ;;
+    enable-web)
+        enable_web_server
+        echo '{"success":true}'
+        ;;
+    sync-web)
+        if is_aria2_running; then
+            enable_web_server
+        else
+            disable_web_server
+        fi
+        echo '{"success":true}'
+        ;;
+    disable-web)
+        disable_web_server
         echo '{"success":true}'
         ;;
     *)
