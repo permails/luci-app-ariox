@@ -1,0 +1,17 @@
+#!/bin/sh /etc/rc.common
+# Copyright (C) 2026 permails <logo@permails.com>
+
+START=99
+USE_PROCD=1
+
+start_service() {
+	/usr/bin/ariox-service sync-web >/dev/null 2>&1
+}
+
+reload_service() {
+	/usr/bin/ariox-service sync-web >/dev/null 2>&1
+}
+
+service_triggers() {
+	procd_add_reload_trigger "aria2"
+}

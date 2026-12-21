@@ -246,16 +246,29 @@ uci commit aria2
 # ==============================================================================
 # 3. Sync Web Server virtual host state with aria2.main.enabled (Nginx & uhttpd)
 # ==============================================================================
-rm -rf /www/ariox 2>/dev/null
+cleanup_legacy_www() {
+	local dir="/www/ariox"
+	if [ -L "$dir" ]; then
+		rm -f "$dir" 2>/dev/null
+		return 0
+	fi
+	[ -d "$dir" ] || return 0
+	rm -f "$dir/index.html" "$dir/favicon.svg" "$dir/icons.svg" "$dir/storage.json" "$dir/cgi-bin" 2>/dev/null
+	rm -f "$dir/css/app.css" "$dir/js/app.js" 2>/dev/null
+	rmdir "$dir/css" "$dir/js" "$dir" 2>/dev/null || true
+}
+cleanup_legacy_www
+
 mkdir -p /usr/share/ariox/public_html
 [ -d /www/cgi-bin ] && ln -sf /www/cgi-bin /usr/share/ariox/public_html/cgi-bin
 
 sync_web_ssl_cert
 
-if [ "$(uci -q get aria2.main.enabled 2>/dev/null)" = "1" ]; then
-	/usr/bin/ariox-service enable-web >/dev/null 2>&1
+if [ -x /etc/init.d/ariox-web ]; then
+	/etc/init.d/ariox-web enable >/dev/null 2>&1
+	/etc/init.d/ariox-web start >/dev/null 2>&1
 else
-	/usr/bin/ariox-service disable-web >/dev/null 2>&1
+	/usr/bin/ariox-service sync-web >/dev/null 2>&1
 fi
 
 exit 0

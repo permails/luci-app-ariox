@@ -107,21 +107,18 @@ is_aria2_running() {
     return 1
 }
 
-reload_active_webservers() {
-    if [ -x /etc/init.d/nginx ] && pgrep nginx >/dev/null 2>&1; then
-        /etc/init.d/nginx reload >/dev/null 2>&1 || /etc/init.d/nginx restart >/dev/null 2>&1
-    fi
-    if [ -x /etc/init.d/uhttpd ] && pgrep uhttpd >/dev/null 2>&1; then
-        /etc/init.d/uhttpd restart >/dev/null 2>&1 || /etc/init.d/uhttpd reload >/dev/null 2>&1
-    fi
+is_aria2_enabled() {
+    local en
+    en=$(uci -q get aria2.main.enabled 2>/dev/null)
+    [ "$en" = "1" ] || [ "$en" = "true" ] || [ "$en" = "yes" ] || [ "$en" = "on" ]
 }
 
 enable_web_server() {
     local web_port
+    local nginx_changed=0
+    local tmp_conf
     web_port=$(get_web_port)
 
-    # Never expose Ariox UI under LuCI's /www document root
-    rm -rf /www/ariox 2>/dev/null
     mkdir -p "$ARIOX_WEB_ROOT" 2>/dev/null
     [ -d /www/cgi-bin ] && ln -sf /www/cgi-bin "$ARIOX_WEB_ROOT/cgi-bin" 2>/dev/null
 
@@ -129,8 +126,12 @@ enable_web_server() {
 
     if [ -d /etc/nginx ] || [ -x /usr/sbin/nginx ] || [ -x /usr/bin/nginx ] || [ -f /etc/init.d/nginx ]; then
         mkdir -p /etc/nginx/conf.d 2>/dev/null
-        rm -f "${ARIOX_NGINX_CONF}.disabled" 2>/dev/null
-        cat << NGINX_EOF > "$ARIOX_NGINX_CONF"
+        if [ -e "${ARIOX_NGINX_CONF}.disabled" ] || [ -L "${ARIOX_NGINX_CONF}.disabled" ]; then
+            rm -f "${ARIOX_NGINX_CONF}.disabled" 2>/dev/null
+            nginx_changed=1
+        fi
+        tmp_conf=$(mktemp /tmp/ariox-nginx.XXXXXX 2>/dev/null || echo "/tmp/ariox-nginx.$$")
+        cat << NGINX_EOF > "$tmp_conf"
 #
 # Copyright (C) 2026 permails <logo@permails.com>
 #
@@ -172,37 +173,70 @@ server {
     }
 }
 NGINX_EOF
-        if [ -f /etc/init.d/nginx ] && (pgrep nginx >/dev/null 2>&1 || /etc/init.d/nginx enabled >/dev/null 2>&1); then
+        if [ ! -f "$ARIOX_NGINX_CONF" ] || ! cmp -s "$tmp_conf" "$ARIOX_NGINX_CONF"; then
+            mv -f "$tmp_conf" "$ARIOX_NGINX_CONF"
+            chmod 0644 "$ARIOX_NGINX_CONF" 2>/dev/null
+            nginx_changed=1
+        else
+            rm -f "$tmp_conf"
+        fi
+        if [ "$nginx_changed" = "1" ] && [ -f /etc/init.d/nginx ] && (pgrep nginx >/dev/null 2>&1 || /etc/init.d/nginx enabled >/dev/null 2>&1); then
             /etc/init.d/nginx reload >/dev/null 2>&1 || /etc/init.d/nginx restart >/dev/null 2>&1
         fi
     fi
 
     if [ -f /etc/config/uhttpd ]; then
         if pgrep uhttpd >/dev/null 2>&1 || { [ -x /etc/init.d/uhttpd ] && /etc/init.d/uhttpd enabled >/dev/null 2>&1 && ! pgrep nginx >/dev/null 2>&1; }; then
-            uci -q delete uhttpd.ariox 2>/dev/null
-            uci -q set uhttpd.ariox=uhttpd
-            uci -q add_list uhttpd.ariox.listen_https="0.0.0.0:${web_port}" 2>/dev/null
-            uci -q add_list uhttpd.ariox.listen_https="[::]:${web_port}" 2>/dev/null
-            uci -q set uhttpd.ariox.home='/usr/share/ariox/public_html'
-            uci -q set uhttpd.ariox.cert='/etc/ssl/ariox.crt'
-            uci -q set uhttpd.ariox.key='/etc/ssl/ariox.key'
-            uci -q set uhttpd.ariox.cgi_prefix='/cgi-bin'
-            uci -q commit uhttpd 2>/dev/null
-            [ -f /etc/init.d/uhttpd ] && /etc/init.d/uhttpd restart >/dev/null 2>&1
+            local cur_type cur_listen cur_home cur_cert cur_key cur_cgi
+            cur_type=$(uci -q get uhttpd.ariox 2>/dev/null)
+            cur_listen=$(uci -q get uhttpd.ariox.listen_https 2>/dev/null)
+            cur_home=$(uci -q get uhttpd.ariox.home 2>/dev/null)
+            cur_cert=$(uci -q get uhttpd.ariox.cert 2>/dev/null)
+            cur_key=$(uci -q get uhttpd.ariox.key 2>/dev/null)
+            cur_cgi=$(uci -q get uhttpd.ariox.cgi_prefix 2>/dev/null)
+            if [ "$cur_type" != "uhttpd" ] || \
+               [ "$cur_listen" != "0.0.0.0:${web_port} [::]:${web_port}" ] || \
+               [ "$cur_home" != "$ARIOX_WEB_ROOT" ] || \
+               [ "$cur_cert" != "/etc/ssl/ariox.crt" ] || \
+               [ "$cur_key" != "/etc/ssl/ariox.key" ] || \
+               [ "$cur_cgi" != "/cgi-bin" ]; then
+                uci -q delete uhttpd.ariox 2>/dev/null
+                uci -q set uhttpd.ariox=uhttpd
+                uci -q add_list uhttpd.ariox.listen_https="0.0.0.0:${web_port}" 2>/dev/null
+                uci -q add_list uhttpd.ariox.listen_https="[::]:${web_port}" 2>/dev/null
+                uci -q set uhttpd.ariox.home="$ARIOX_WEB_ROOT"
+                uci -q set uhttpd.ariox.cert='/etc/ssl/ariox.crt'
+                uci -q set uhttpd.ariox.key='/etc/ssl/ariox.key'
+                uci -q set uhttpd.ariox.cgi_prefix='/cgi-bin'
+                uci -q commit uhttpd 2>/dev/null
+                [ -f /etc/init.d/uhttpd ] && /etc/init.d/uhttpd restart >/dev/null 2>&1
+            fi
         fi
     fi
 }
 
 disable_web_server() {
-    rm -rf /www/ariox 2>/dev/null
-    rm -f "$ARIOX_NGINX_CONF" "${ARIOX_NGINX_CONF}.disabled" 2>/dev/null
+    local nginx_changed=0
+    local uhttpd_changed=0
+
+    if [ -e "$ARIOX_NGINX_CONF" ] || [ -L "$ARIOX_NGINX_CONF" ] || \
+       [ -e "${ARIOX_NGINX_CONF}.disabled" ] || [ -L "${ARIOX_NGINX_CONF}.disabled" ]; then
+        rm -f "$ARIOX_NGINX_CONF" "${ARIOX_NGINX_CONF}.disabled" 2>/dev/null
+        nginx_changed=1
+    fi
 
     if [ -f /etc/config/uhttpd ] && uci -q get uhttpd.ariox >/dev/null 2>&1; then
         uci -q delete uhttpd.ariox 2>/dev/null
         uci -q commit uhttpd 2>/dev/null
+        uhttpd_changed=1
     fi
 
-    reload_active_webservers
+    if [ "$nginx_changed" = "1" ] && [ -x /etc/init.d/nginx ] && pgrep nginx >/dev/null 2>&1; then
+        /etc/init.d/nginx reload >/dev/null 2>&1 || /etc/init.d/nginx restart >/dev/null 2>&1
+    fi
+    if [ "$uhttpd_changed" = "1" ] && [ -x /etc/init.d/uhttpd ] && pgrep uhttpd >/dev/null 2>&1; then
+        /etc/init.d/uhttpd restart >/dev/null 2>&1 || /etc/init.d/uhttpd reload >/dev/null 2>&1
+    fi
 }
 
 generate_storage_json() {
@@ -397,7 +431,7 @@ case "$ACTION" in
         echo '{"success":true}'
         ;;
     sync-web)
-        if is_aria2_running; then
+        if is_aria2_enabled; then
             enable_web_server
         else
             disable_web_server
