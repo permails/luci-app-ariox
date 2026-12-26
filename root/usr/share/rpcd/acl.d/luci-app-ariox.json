@@ -9,8 +9,6 @@
 				"/bin/df": [ "exec" ],
 				"/etc/passwd": [ "read" ],
 				"/var/log/aria2.log": [ "read" ],
-				"/sbin/logread": [ "exec" ],
-				"/usr/bin/aria2c": [ "exec" ],
 				"/usr/bin/ariox-firewall": [ "exec" ],
 				"/usr/bin/ariox-service": [ "exec" ]
 			},

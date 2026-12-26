@@ -85,7 +85,6 @@ sync_web_ssl_cert() {
     fi
 }
 
-WEB_STORAGE_JSON="/usr/share/ariox/public_html/storage.json"
 ARIOX_WEB_ROOT="/usr/share/ariox/public_html"
 ARIOX_NGINX_CONF="/etc/nginx/conf.d/ariox.conf"
 
@@ -156,13 +155,14 @@ server {
     index index.html;
 
     add_header Cache-Control "no-store, no-cache, must-revalidate" always;
+    add_header X-Frame-Options "SAMEORIGIN" always;
+    add_header X-Content-Type-Options "nosniff" always;
+    add_header Referrer-Policy "same-origin" always;
 
+    # Block direct unauthenticated proxy to Aria2 RPC so all calls go through
+    # /cgi-bin/jsonrpc (enforces auth + AUTH-FAILED syslog auditing for both nginx and uhttpd)
     location /jsonrpc {
-        proxy_pass http://127.0.0.1:6800/jsonrpc;
-        proxy_http_version 1.1;
-        proxy_set_header Upgrade \$http_upgrade;
-        proxy_set_header Connection "Upgrade";
-        proxy_set_header Host \$host;
+        return 403;
     }
 
     location /cgi-bin/ {
@@ -240,7 +240,6 @@ disable_web_server() {
 }
 
 generate_storage_json() {
-    mkdir -p "$(dirname "$WEB_STORAGE_JSON")" 2>/dev/null
     df -k | awk '
     BEGIN {
         printf "[";
@@ -272,7 +271,7 @@ generate_storage_json() {
     }
     END {
         printf "\n]\n";
-    }' > "$WEB_STORAGE_JSON" 2>/dev/null
+    }' 2>/dev/null
 }
 
 detect_best_storage() {
@@ -327,7 +326,7 @@ detect_best_storage() {
 
 prepare_env() {
     sync_web_ssl_cert
-    generate_storage_json
+    rm -f "$ARIOX_WEB_ROOT/storage.json" 2>/dev/null || true
 
     # Ensure username is unified to ariox
     USER_CFG=$(uci -q get aria2.main.web_user 2>/dev/null)
@@ -368,7 +367,84 @@ prepare_env() {
     [ -z "$USER" ] && USER="aria2"
 
     mkdir -p "$DIR" "/var/etc/aria2" "/var/log" 2>/dev/null
-    chown -R "$USER:$USER" "$DIR" "/var/etc/aria2" 2>/dev/null || chmod -R 777 "$DIR" 2>/dev/null
+    chown -R "$USER:$USER" "$DIR" "/var/etc/aria2" 2>/dev/null || chmod 0750 "$DIR" 2>/dev/null
+    [ -f /var/log/aria2.log ] && chmod 0640 /var/log/aria2.log 2>/dev/null || true
+    [ -f /etc/config/aria2 ] && chmod 0600 /etc/config/aria2 2>/dev/null || true
+}
+
+json_escape_str() {
+    printf '%s' "$1" | sed 's/\\/\\\\/g; s/"/\\"/g'
+}
+
+get_rpc_port() {
+    local p
+    p=$(uci -q get aria2.main.rpc_listen_port 2>/dev/null)
+    case "$p" in
+        ''|*[!0-9]*) p="6800" ;;
+    esac
+    if [ "$p" -lt 1 ] || [ "$p" -gt 65535 ] 2>/dev/null; then
+        p="6800"
+    fi
+    echo "$p"
+}
+
+query_aria2_rpc() {
+    local method="$1"
+    local extra_params="$2"
+    local rpc_port secret token_part params payload
+    rpc_port=$(get_rpc_port)
+    secret=$(uci -q get aria2.main.rpc_secret 2>/dev/null)
+    token_part=""
+    if [ -n "$secret" ]; then
+        token_part="\"token:$(json_escape_str "$secret")\""
+    fi
+    if [ -n "$token_part" ] && [ -n "$extra_params" ]; then
+        params="${token_part},${extra_params}"
+    elif [ -n "$token_part" ]; then
+        params="${token_part}"
+    else
+        params="${extra_params}"
+    fi
+    payload="{\"jsonrpc\":\"2.0\",\"id\":\"ariox-stats\",\"method\":\"${method}\",\"params\":[${params}]}"
+
+    if command -v curl >/dev/null 2>&1; then
+        printf '%s' "$payload" | curl -s -m 3 -H 'Content-Type: application/json' -X POST "http://127.0.0.1:${rpc_port}/jsonrpc" --data-binary @- 2>/dev/null
+    elif command -v uclient-fetch >/dev/null 2>&1; then
+        uclient-fetch -q -T 3 -O - --header='Content-Type: application/json' --post-data="$payload" "http://127.0.0.1:${rpc_port}/jsonrpc" 2>/dev/null
+    elif command -v wget >/dev/null 2>&1; then
+        wget -q -T 3 -O - --header='Content-Type: application/json' --post-data="$payload" "http://127.0.0.1:${rpc_port}/jsonrpc" 2>/dev/null
+    else
+        return 1
+    fi
+}
+
+get_task_stats() {
+    if ! is_aria2_running; then
+        echo '{"running":false,"statsAvailable":false,"downloadingCount":0,"completedCount":0}'
+        return 0
+    fi
+
+    local active_json stopped_json dl_count cmp_count
+    active_json=$(query_aria2_rpc "aria2.tellActive" '["gid","status"]')
+    stopped_json=$(query_aria2_rpc "aria2.tellStopped" '0,1000,["gid","status"]')
+
+    if [ -z "$active_json" ] || [ -z "$stopped_json" ]; then
+        echo '{"running":true,"statsAvailable":false,"downloadingCount":0,"completedCount":0}'
+        return 0
+    fi
+
+    if ! printf '%s' "$active_json" | grep -q '"result"' || ! printf '%s' "$stopped_json" | grep -q '"result"'; then
+        echo '{"running":true,"statsAvailable":false,"downloadingCount":0,"completedCount":0}'
+        return 0
+    fi
+
+    dl_count=$(printf '%s' "$active_json" | grep -o '"gid"[[:space:]]*:[[:space:]]*"[^"]*"' | wc -l | tr -d ' \t\r\n')
+    cmp_count=$(printf '%s' "$stopped_json" | grep -o '"status"[[:space:]]*:[[:space:]]*"complete"' | wc -l | tr -d ' \t\r\n')
+
+    case "$dl_count" in ''|*[!0-9]*) dl_count=0 ;; esac
+    case "$cmp_count" in ''|*[!0-9]*) cmp_count=0 ;; esac
+
+    printf '{"running":true,"statsAvailable":true,"downloadingCount":%s,"completedCount":%s}\n' "$dl_count" "$cmp_count"
 }
 
 case "$ACTION" in
@@ -418,9 +494,11 @@ case "$ACTION" in
             echo '{"running":false}'
         fi
         ;;
+    stats)
+        get_task_stats
+        ;;
     probe-storage)
-        generate_storage_json
-        cat "$WEB_STORAGE_JSON" 2>/dev/null || echo "[]"
+        generate_storage_json || echo "[]"
         ;;
     sync-cert)
         sync_web_ssl_cert

@@ -2,8 +2,8 @@ msgid ""
 msgstr ""
 "Project-Id-Version: luci-app-ariox\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-08-29 21:50+0800\n"
-"PO-Revision-Date: 2026-08-29 21:50+0800\n"
+"POT-Creation-Date: 2026-12-26 22:45+0800\n"
+"PO-Revision-Date: 2026-12-26 22:45+0800\n"
 "Last-Translator: \n"
 "Language-Team: \n"
 "Language: \n"
@@ -11,85 +11,139 @@ msgstr ""
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
 
+msgid "%s GB free / %s GB · %s"
+msgstr ""
+
 msgid "Ariox Downloader"
 msgstr ""
 
-msgid "Ariox is a high-speed download engine with an independent modern web management interface. All download, BitTorrent and bandwidth settings are managed directly inside the Web Console."
+msgid "High-speed download engine with an independent HTTPS web console."
 msgstr ""
 
-msgid "Service Status"
-msgstr ""
-
-msgid "Ariox RUNNING"
-msgstr ""
-
-msgid "Ariox NOT RUNNING"
-msgstr ""
-
-msgid "Collecting data..."
-msgstr ""
-
-msgid "Open Web Interface"
+msgid "Overview"
 msgstr ""
 
 msgid "Settings"
 msgstr ""
 
-msgid "General Settings"
-msgstr ""
-
 msgid "System Log"
-msgstr ""
-
-msgid "Enable Ariox Downloader"
 msgstr ""
 
 msgid "Download directory"
 msgstr ""
 
-msgid "The directory where downloaded files will be stored."
+msgid "Custom Path"
+msgstr ""
+
+msgid "Data storage partition (>= 4GB); system partitions excluded."
+msgstr ""
+
+msgid "None (No storage partition >= 4GB found)"
+msgstr ""
+
+msgid "No storage partition >= 4GB detected."
 msgstr ""
 
 msgid "Run daemon as user"
 msgstr ""
 
-msgid "System user for running the background downloader process."
+msgid "System account used by the background engine."
 msgstr ""
 
 msgid "Web Console Port"
 msgstr ""
 
-msgid "The independent port used to access the Ariox Web Management UI."
+msgid "HTTPS port for the independent web console."
 msgstr ""
 
 msgid "Web Login Username"
 msgstr ""
 
-msgid "Independent username for logging in to the Web Console."
+msgid "Username for direct web console sign-in."
 msgstr ""
 
 msgid "Web Login Password"
 msgstr ""
 
-msgid "Password for remote or direct access to the Web Console. Clicking \"Open Web Interface\" in LuCI will automatically log in."
+msgid "Password for direct sign-in; auto-authenticated from LuCI."
 msgstr ""
 
-msgid "Filter keywords..."
+msgid "Running"
 msgstr ""
 
-msgid "Filter: "
+msgid "Stopped"
 msgstr ""
 
-msgid "Scroll to Bottom"
+msgid "RPC :%s"
 msgstr ""
 
-msgid "Scroll to Top"
+msgid "User: %s"
 msgstr ""
 
-msgid "Clear Log"
+msgid "Synced"
 msgstr ""
 
-msgid "Are you sure you want to clear the Ariox engine log?"
+msgid "Offline"
+msgstr ""
+
+msgid "Downloading: %d"
+msgstr ""
+
+msgid "Completed: %d"
+msgstr ""
+
+msgid "Ready"
+msgstr ""
+
+msgid "HTTPS :%s"
+msgstr ""
+
+msgid "Allowed"
+msgstr ""
+
+msgid "Closed"
+msgstr ""
+
+msgid "WAN Accessible"
+msgstr ""
+
+msgid "LAN Only"
+msgstr ""
+
+msgid "Port %s"
+msgstr ""
+
+msgid "Close Port"
+msgstr ""
+
+msgid "Open Port"
+msgstr ""
+
+msgid "Service is stopped. Click \"Start Service\" to enable downloads and the web console."
+msgstr ""
+
+msgid "Service is running with WAN port %s/TCP exposed. Ensure a strong password is configured."
+msgstr ""
+
+msgid "Service is running normally and restricted to LAN access."
+msgstr ""
+
+msgid "Target Directory"
+msgstr ""
+
+msgid "Type"
+msgstr ""
+
+msgid "Available / Total"
+msgstr ""
+
+msgid "Status"
+msgstr ""
+
+msgid "In Use"
+msgstr ""
+
+msgid "Available"
 msgstr ""
 
 msgid "No log entries recorded."
@@ -98,107 +152,113 @@ msgstr ""
 msgid "No log file or entries (/var/log/aria2.log)"
 msgstr ""
 
-msgid "Select an external USB drive, TF/SD card, or EMMC storage partition (>= 4GB). Internal OpenWrt system partitions (/tmp, /overlay, /rom) are not permitted."
+msgid "Starting service..."
 msgstr ""
 
-msgid "Warning: No storage partition >= 4GB was found on this device! Internal OpenWrt system partitions (like /tmp, /rom, /overlay) cannot be used as download directories. Please plug in a USB flash drive, TF/SD card, or mount an external hard drive (>= 4GB)."
+msgid "Stopping service..."
 msgstr ""
 
-msgid "None (No storage partition >= 4GB found)"
-msgstr ""
-
-msgid "Internal OpenWrt system partitions are forbidden. Please select a valid storage partition >= 4GB."
-msgstr ""
-
-msgid "Custom Path"
-msgstr ""
-
-msgid "%s GB free / %s GB · %s"
-msgstr ""
-
-msgid "Select an external USB drive, TF/SD card, or EMMC data storage partition (>= 4GB)."
-msgstr ""
-
-msgid "No storage partition >= 4GB detected. Please connect a USB drive, TF/SD card, or external hard drive."
-msgstr ""
-
-msgid "Open Firewall Port"
-msgstr ""
-
-msgid "Allow external remote incoming traffic on the configured Web Console port."
-msgstr ""
-
-msgid "Firewall Access"
-msgstr ""
-
-msgid "Open or close external remote WAN access for the configured Web Console port."
-msgstr ""
-
-msgid "Firewall Port %s/TCP: OPEN (WAN Allowed)"
-msgstr ""
-
-msgid "Firewall Port %s/TCP: CLOSED (LAN Only)"
-msgstr ""
-
-msgid "Close Firewall Port"
-msgstr ""
-
-msgid "Note: Ariox Downloader is currently disabled. Do you still want to open firewall port %s for remote access?"
-msgstr ""
-
-msgid "Failed to update firewall rule: %s"
-msgstr ""
-
-msgid "Port %s WAN Allowed"
-msgstr ""
-
-msgid "Port %s LAN Only"
-msgstr ""
-
-msgid "Allow WAN Access"
-msgstr ""
-
-msgid "Close WAN Access"
-msgstr ""
-
-msgid "(WAN port %s is open)"
-msgstr ""
-
-msgid "(Current: LAN only, port %s closed)"
+msgid "Restarting service..."
 msgstr ""
 
 msgid "Applying..."
 msgstr ""
 
-msgid "Firewall WAN port %s/TCP has been opened successfully."
+msgid "Service stopped."
 msgstr ""
 
-msgid "Firewall WAN access has been closed (LAN only)."
+msgid "Service restarted."
 msgstr ""
 
-msgid "Applying Firewall Configuration"
+msgid "Service started."
 msgstr ""
 
-msgid "Please wait while firewall configuration is being applied..."
+msgid "Failed to start service. Check System Log."
 msgstr ""
 
-msgid "Reloading firewall and applying network changes (%ds)..."
+msgid "Service action failed."
 msgstr ""
 
-msgid "Stop Service"
+msgid "Applying firewall configuration..."
+msgstr ""
+
+msgid "Failed to update firewall rule: %s"
+msgstr ""
+
+msgid "Unknown error"
+msgstr ""
+
+msgid "WAN port %s/TCP opened."
+msgstr ""
+
+msgid "WAN access closed (LAN only)."
 msgstr ""
 
 msgid "Start Service"
 msgstr ""
 
-msgid "Stopping Ariox Service"
+msgid "Stop Service"
 msgstr ""
 
-msgid "Starting Ariox Service"
+msgid "Restart"
 msgstr ""
 
-msgid "Applying service configuration (%ds)..."
+msgid "Download Console"
 msgstr ""
 
-msgid "Please wait while Ariox service is being updated..."
+msgid "Download Engine"
+msgstr ""
+
+msgid "Download Tasks"
+msgstr ""
+
+msgid "Web Console"
+msgstr ""
+
+msgid "WAN Access"
+msgstr ""
+
+msgid "Service Status"
+msgstr ""
+
+msgid "Storage Partitions"
+msgstr ""
+
+msgid "Storage & Runtime"
+msgstr ""
+
+msgid "Download target partition and daemon execution user."
+msgstr ""
+
+msgid "Web Console Access"
+msgstr ""
+
+msgid "Listening port and sign-in credentials for the web console."
+msgstr ""
+
+msgid "Filter keywords..."
+msgstr ""
+
+msgid "Refresh"
+msgstr ""
+
+msgid "Scroll to Bottom"
+msgstr ""
+
+msgid "Scroll to Top"
+msgstr ""
+
+msgid "Are you sure you want to clear the engine log?"
+msgstr ""
+
+msgid "Log cleared."
+msgstr ""
+
+msgid "Failed to clear log."
+msgstr ""
+
+msgid "Clear Log"
+msgstr ""
+
+msgid "Grant UCI and system access for luci-app-ariox"
 msgstr ""

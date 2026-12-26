@@ -5,10 +5,12 @@ START=99
 USE_PROCD=1
 
 start_service() {
+	[ -f /etc/config/aria2 ] && chmod 0600 /etc/config/aria2 2>/dev/null || true
 	/usr/bin/ariox-service sync-web >/dev/null 2>&1
 }
 
 reload_service() {
+	[ -f /etc/config/aria2 ] && chmod 0600 /etc/config/aria2 2>/dev/null || true
 	/usr/bin/ariox-service sync-web >/dev/null 2>&1
 }
 

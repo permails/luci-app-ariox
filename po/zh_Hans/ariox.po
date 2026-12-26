@@ -2,8 +2,8 @@ msgid ""
 msgstr ""
 "Project-Id-Version: luci-app-ariox\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-08-29 21:50+0800\n"
-"PO-Revision-Date: 2026-08-29 21:50+0800\n"
+"POT-Creation-Date: 2026-12-26 22:45+0800\n"
+"PO-Revision-Date: 2026-12-26 22:45+0800\n"
 "Last-Translator: \n"
 "Language-Team: \n"
 "Language: zh_Hans\n"
@@ -11,74 +11,236 @@ msgstr ""
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
 
+msgid "%s GB free / %s GB · %s"
+msgstr "可用 %s GB / 总量 %s GB · %s"
+
 msgid "Ariox Downloader"
 msgstr "网络下载器"
 
-msgid "Ariox is a high-speed download engine with an independent modern web management interface. All download, BitTorrent and bandwidth settings are managed directly inside the Web Console."
-msgstr "Ariox 是一款具备独立现代化 Web 管理界面的高速下载引擎。所有下载、BT 做种及带宽限速均可在 Web 控制台中直接管理与配置。"
+msgid "High-speed download engine with an independent HTTPS web console."
+msgstr "具备独立安全网页管理控制台的高速下载引擎。"
 
-msgid "Service Status"
-msgstr "服务状态"
-
-msgid "Ariox RUNNING"
-msgstr "Ariox 运行中"
-
-msgid "Ariox NOT RUNNING"
-msgstr "Ariox 未运行"
-
-msgid "Collecting data..."
-msgstr "正在获取数据..."
-
-msgid "Open Web Interface"
-msgstr "打开 Web 管理界面"
+msgid "Overview"
+msgstr "概览"
 
 msgid "Settings"
-msgstr "基础设置"
-
-msgid "General Settings"
-msgstr "常规设置"
+msgstr "设置"
 
 msgid "System Log"
 msgstr "运行日志"
 
-msgid "Enable Ariox Downloader"
-msgstr "启用 Ariox 下载器"
-
 msgid "Download directory"
-msgstr "默认下载目录"
+msgstr "下载目录"
 
-msgid "The directory where downloaded files will be stored."
-msgstr "已下载文件的存储路径，建议指定为挂载的外部移动硬盘或 U 盘目录。"
+msgid "Custom Path"
+msgstr "自定义路径"
+
+msgid "Data storage partition (>= 4GB); system partitions excluded."
+msgstr "仅列出可用容量不小于 4GB 的数据分区，已排除系统内置分区。"
+
+msgid "None (No storage partition >= 4GB found)"
+msgstr "无可用分区（未检测到 >= 4GB 存储设备）"
+
+msgid "No storage partition >= 4GB detected."
+msgstr "未检测到可用容量不小于 4GB 的存储分区。"
 
 msgid "Run daemon as user"
 msgstr "运行用户"
 
-msgid "System user for running the background downloader process."
-msgstr "在后台运行下载进程的系统用户账号。"
+msgid "System account used by the background engine."
+msgstr "后台下载引擎进程所用的系统账号。"
 
 msgid "Web Console Port"
-msgstr "Web 控制台端口"
+msgstr "控制台端口"
 
-msgid "The independent port used to access the Ariox Web Management UI."
-msgstr "用于独立访问 Ariox Web 管理界面的服务端口（默认 6880）。"
+msgid "HTTPS port for the independent web console."
+msgstr "独立网页管理控制台的加密监听端口。"
 
 msgid "Web Login Username"
-msgstr "Web 登录用户名"
+msgstr "登录用户名"
 
-msgid "Independent username for logging in to the Web Console."
-msgstr "独立访问或登录 Web 控制台的用户名。"
+msgid "Username for direct web console sign-in."
+msgstr "独立访问管理控制台时的登录用户名。"
 
 msgid "Web Login Password"
-msgstr "Web 登录密码"
+msgstr "登录密码"
 
-msgid "Password for remote or direct access to the Web Console. Clicking \"Open Web Interface\" in LuCI will automatically log in."
-msgstr "独立访问 Web 控制台的访问密码。从 LuCI 管理页点击「打开 Web 管理界面」时会自动免密登录。"
+msgid "Password for direct sign-in; auto-authenticated from LuCI."
+msgstr "独立访问管理控制台的密码；从路由后台进入时自动免密登录。"
+
+msgid "Running"
+msgstr "运行中"
+
+msgid "Stopped"
+msgstr "已停止"
+
+msgid "RPC :%s"
+msgstr "接口 :%s"
+
+msgid "User: %s"
+msgstr "用户：%s"
+
+msgid "Synced"
+msgstr "已同步"
+
+msgid "Offline"
+msgstr "离线"
+
+msgid "Downloading: %d"
+msgstr "正在下载任务：%d 个"
+
+msgid "Completed: %d"
+msgstr "下载完成：%d 个"
+
+msgid "Ready"
+msgstr "就绪"
+
+msgid "HTTPS :%s"
+msgstr "加密端口 :%s"
+
+msgid "Allowed"
+msgstr "已放行"
+
+msgid "Closed"
+msgstr "已关闭"
+
+msgid "WAN Accessible"
+msgstr "公网可访问"
+
+msgid "LAN Only"
+msgstr "仅限局域网"
+
+msgid "Port %s"
+msgstr "端口 %s"
+
+msgid "Close Port"
+msgstr "关闭端口"
+
+msgid "Open Port"
+msgstr "开放端口"
+
+msgid "Service is stopped. Click \"Start Service\" to enable downloads and the web console."
+msgstr "服务已停止。点击「启动服务」以开启下载引擎与管理控制台。"
+
+msgid "Service is running with WAN port %s/TCP exposed. Ensure a strong password is configured."
+msgstr "服务正在运行，且外网端口 %s/TCP 已放行，请确保已设置强密码。"
+
+msgid "Service is running normally and restricted to LAN access."
+msgstr "服务运行正常，当前仅限局域网访问。"
+
+msgid "Target Directory"
+msgstr "目标目录"
+
+msgid "Type"
+msgstr "类型"
+
+msgid "Available / Total"
+msgstr "可用 / 总量"
+
+msgid "Status"
+msgstr "状态"
+
+msgid "In Use"
+msgstr "当前使用"
+
+msgid "Available"
+msgstr "可用"
+
+msgid "No log entries recorded."
+msgstr "暂无日志记录。"
+
+msgid "No log file or entries (/var/log/aria2.log)"
+msgstr "日志文件不存在或暂无记录（/var/log/aria2.log）"
+
+msgid "Starting service..."
+msgstr "正在启动服务…"
+
+msgid "Stopping service..."
+msgstr "正在停止服务…"
+
+msgid "Restarting service..."
+msgstr "正在重启服务…"
+
+msgid "Applying..."
+msgstr "正在应用…"
+
+msgid "Service stopped."
+msgstr "服务已停止。"
+
+msgid "Service restarted."
+msgstr "服务已重启。"
+
+msgid "Service started."
+msgstr "服务已启动。"
+
+msgid "Failed to start service. Check System Log."
+msgstr "启动服务失败，请查看运行日志。"
+
+msgid "Service action failed."
+msgstr "服务操作失败。"
+
+msgid "Applying firewall configuration..."
+msgstr "正在应用防火墙配置…"
+
+msgid "Failed to update firewall rule: %s"
+msgstr "更新防火墙规则失败：%s"
+
+msgid "Unknown error"
+msgstr "未知错误"
+
+msgid "WAN port %s/TCP opened."
+msgstr "已开放外网端口 %s/TCP。"
+
+msgid "WAN access closed (LAN only)."
+msgstr "已关闭外网访问（仅限局域网）。"
+
+msgid "Start Service"
+msgstr "启动服务"
+
+msgid "Stop Service"
+msgstr "停止服务"
+
+msgid "Restart"
+msgstr "重启"
+
+msgid "Download Console"
+msgstr "下载管理界面"
+
+msgid "Download Engine"
+msgstr "下载引擎"
+
+msgid "Download Tasks"
+msgstr "下载任务"
+
+msgid "Web Console"
+msgstr "网页控制台"
+
+msgid "WAN Access"
+msgstr "外网访问"
+
+msgid "Service Status"
+msgstr "服务状态"
+
+msgid "Storage Partitions"
+msgstr "存储分区"
+
+msgid "Storage & Runtime"
+msgstr "存储与运行"
+
+msgid "Download target partition and daemon execution user."
+msgstr "下载目标存储分区与后台进程运行账号。"
+
+msgid "Web Console Access"
+msgstr "控制台访问"
+
+msgid "Listening port and sign-in credentials for the web console."
+msgstr "独立网页管理控制台的监听端口与登录凭据。"
 
 msgid "Filter keywords..."
-msgstr "过滤关键字..."
+msgstr "过滤关键字…"
 
-msgid "Filter: "
-msgstr "过滤: "
+msgid "Refresh"
+msgstr "刷新"
 
 msgid "Scroll to Bottom"
 msgstr "滚动至底部"
@@ -86,119 +248,17 @@ msgstr "滚动至底部"
 msgid "Scroll to Top"
 msgstr "滚动至顶部"
 
+msgid "Are you sure you want to clear the engine log?"
+msgstr "确定要清空下载引擎日志吗？"
+
+msgid "Log cleared."
+msgstr "日志已清空。"
+
+msgid "Failed to clear log."
+msgstr "清空日志失败。"
+
 msgid "Clear Log"
 msgstr "清空日志"
 
-msgid "Are you sure you want to clear the Ariox engine log?"
-msgstr "确定要清空 Ariox 引擎日志吗？"
-
-msgid "No log entries recorded."
-msgstr "暂无日志记录。"
-
-msgid "No log file or entries (/var/log/aria2.log)"
-msgstr "日志文件不存在或暂无数据 (/var/log/aria2.log)"
-
-msgid "Select an external USB drive, TF/SD card, or EMMC storage partition (>= 4GB). Internal OpenWrt system partitions (/tmp, /overlay, /rom) are not permitted."
-msgstr "请选择外接 U 盘、TF/SD 卡或 EMMC 本机存储分区（>= 4GB）。严禁使用 OpenWrt 系统内置分区（/tmp, /overlay, /rom）作为下载目录。"
-
-msgid "Warning: No storage partition >= 4GB was found on this device! Internal OpenWrt system partitions (like /tmp, /rom, /overlay) cannot be used as download directories. Please plug in a USB flash drive, TF/SD card, or mount an external hard drive (>= 4GB)."
-msgstr "警告：当前设备未检测到大于 4GB 的可用存储分区！严禁使用 OpenWrt 系统内置分区（如 /tmp, /rom, /overlay）作为下载目录。请插入 U 盘、TF 卡或挂载外接移动硬盘（>= 4GB）。"
-
-msgid "None (No storage partition >= 4GB found)"
-msgstr "无可用分区 (未检测到 >= 4GB 的存储设备)"
-
-msgid "Internal OpenWrt system partitions are forbidden. Please select a valid storage partition >= 4GB."
-msgstr "严禁使用 OpenWrt 系统内置分区。请选择大于 4GB 的外接或 EMMC 数据存储分区。"
-
-msgid "Custom Path"
-msgstr "自定义路径"
-
-msgid "%s GB free / %s GB · %s"
-msgstr "剩余 %s GB / 总计 %s GB · %s"
-
-msgid "Select an external USB drive, TF/SD card, or EMMC data storage partition (>= 4GB)."
-msgstr "请选择外接 U 盘、TF/SD 卡或 EMMC 本机存储分区（>= 4GB）。"
-
-msgid "No storage partition >= 4GB detected. Please connect a USB drive, TF/SD card, or external hard drive."
-msgstr "未检测到大于 4GB 的存储设备。请插入 U 盘、TF 卡或挂载外接硬盘。"
-
-msgid "Open Firewall Port"
-msgstr "开放防火墙端口"
-
-msgid "Allow external remote incoming traffic on the configured Web Console port."
-msgstr "允许通过外网（WAN）访问当前配置的 Ariox Web 控制台端口。"
-
-msgid "Firewall Access"
-msgstr "防火墙外网访问"
-
-msgid "Open or close external remote WAN access for the configured Web Console port."
-msgstr "开启或关闭外网（WAN）对当前 Web 控制台端口的远程访问。"
-
-msgid "Firewall Port %s/TCP: OPEN (WAN Allowed)"
-msgstr "防火墙端口 %s/TCP: 已开放 (允许外网访问)"
-
-msgid "Firewall Port %s/TCP: CLOSED (LAN Only)"
-msgstr "防火墙端口 %s/TCP: 已关闭 (仅限局域网)"
-
-msgid "Close Firewall Port"
-msgstr "关闭防火墙端口"
-
-msgid "Note: Ariox Downloader is currently disabled. Do you still want to open firewall port %s for remote access?"
-msgstr "提示：Ariox 下载器服务当前未启用。是否仍要开放防火墙端口 %s 以供远程访问？"
-
-msgid "Failed to update firewall rule: %s"
-msgstr "更新防火墙规则失败：%s"
-
-msgid "Port %s WAN Allowed"
-msgstr "端口 %s 外网放行"
-
-msgid "Port %s LAN Only"
-msgstr "端口 %s 仅限局域网"
-
-msgid "Allow WAN Access"
-msgstr "开放外网访问"
-
-msgid "Close WAN Access"
-msgstr "关闭外网访问"
-
-msgid "(WAN port %s is open)"
-msgstr "(已放行外网访问: 端口 %s)"
-
-msgid "(Current: LAN only, port %s closed)"
-msgstr "(当前状态: 仅限局域网)"
-
-msgid "Applying..."
-msgstr "应用中..."
-
-msgid "Firewall WAN port %s/TCP has been opened successfully."
-msgstr "已成功开放外网防火墙端口 %s/TCP。"
-
-msgid "Firewall WAN access has been closed (LAN only)."
-msgstr "已成功关闭外网访问（仅限局域网）。"
-
-msgid "Applying Firewall Configuration"
-msgstr "正在应用防火墙配置"
-
-msgid "Please wait while firewall configuration is being applied..."
-msgstr "正在配置防火墙规则并重启过滤服务，请稍候..."
-
-msgid "Reloading firewall and applying network changes (%ds)..."
-msgstr "正在重载防火墙并应用网络更改 (%ds)..."
-
-msgid "Stop Service"
-msgstr "停止服务"
-
-msgid "Start Service"
-msgstr "启动服务"
-
-msgid "Stopping Ariox Service"
-msgstr "正在停止 Ariox 服务"
-
-msgid "Starting Ariox Service"
-msgstr "正在启动 Ariox 服务"
-
-msgid "Applying service configuration (%ds)..."
-msgstr "正在应用服务配置 (%ds)..."
-
-msgid "Please wait while Ariox service is being updated..."
-msgstr "正在更新 Ariox 守护进程状态，请稍候..."
+msgid "Grant UCI and system access for luci-app-ariox"
+msgstr "授予网络下载器插件必要的系统与配置访问权限"

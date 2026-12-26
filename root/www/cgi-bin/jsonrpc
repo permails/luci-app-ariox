@@ -6,18 +6,96 @@
 #
 
 printf "Content-Type: application/json; charset=UTF-8\r\n"
-printf "Access-Control-Allow-Origin: *\r\n\r\n"
 
-if [ "$REQUEST_METHOD" = "POST" ]; then
-    if command -v curl >/dev/null 2>&1; then
-        curl -s -X POST http://127.0.0.1:6800/jsonrpc --data-binary @-
-    elif command -v uclient-fetch >/dev/null 2>&1; then
-        uclient-fetch -q -O - --post-data="$(cat)" http://127.0.0.1:6800/jsonrpc
-    elif command -v wget >/dev/null 2>&1; then
-        wget -q -O - --post-data="$(cat)" http://127.0.0.1:6800/jsonrpc
-    else
-        echo '{"error":"no http client available"}'
-    fi
-else
+if [ "$REQUEST_METHOD" != "POST" ]; then
+    printf "\r\n"
     echo '{"error":"POST method required"}'
+    exit 0
+fi
+
+client_ip="${HTTP_X_FORWARDED_FOR:-${HTTP_X_REAL_IP:-$REMOTE_ADDR}}"
+client_ip=$(printf '%s' "$client_ip" | awk -F',' '{print $1}' | tr -d ' \t\r\n')
+[ -z "$client_ip" ] && client_ip="unknown"
+
+SECRET=$(uci -q get aria2.main.rpc_secret 2>/dev/null)
+RPC_PORT=$(uci -q get aria2.main.rpc_listen_port 2>/dev/null)
+case "$RPC_PORT" in
+    ''|*[!0-9]*) RPC_PORT="6800" ;;
+esac
+
+extract_auth_token() {
+    local auth="$HTTP_AUTHORIZATION"
+    local scheme rest decoded
+    [ -z "$auth" ] && return 0
+    scheme=$(printf '%s' "$auth" | awk '{print tolower($1)}')
+    rest=$(printf '%s' "$auth" | sed -E 's/^[^[:space:]]+[[:space:]]+//')
+    case "$scheme" in
+        bearer)
+            printf '%s' "$rest"
+            ;;
+        basic)
+            if command -v base64 >/dev/null 2>&1; then
+                decoded=$(printf '%s' "$rest" | base64 -d 2>/dev/null)
+            elif command -v openssl >/dev/null 2>&1; then
+                decoded=$(printf '%s' "$rest" | openssl base64 -d -A 2>/dev/null)
+            fi
+            if [ -n "$decoded" ]; then
+                printf '%s' "${decoded#*:}"
+            fi
+            ;;
+    esac
+}
+
+if [ -n "$SECRET" ] && [ -n "$HTTP_AUTHORIZATION" ]; then
+    hdr_token=$(extract_auth_token)
+    if [ "$hdr_token" != "$SECRET" ]; then
+        logger -t ariox "[WEB] [IP:$client_ip] [AUTH-FAILED] RPC access rejected" 2>/dev/null
+        printf "Status: 401 Unauthorized\r\n\r\n"
+        echo '{"error":{"code":-32000,"message":"Unauthorized"}}'
+        exit 0
+    fi
+fi
+
+tmp_body=$(mktemp /tmp/ariox-rpc.XXXXXX 2>/dev/null || echo "/tmp/ariox-rpc.$$")
+trap 'rm -f "$tmp_body"' EXIT INT TERM
+if [ -n "$CONTENT_LENGTH" ] && [ "$CONTENT_LENGTH" -gt 0 ] 2>/dev/null; then
+    dd bs=1 count="$CONTENT_LENGTH" 2>/dev/null > "$tmp_body"
+else
+    cat > "$tmp_body"
+fi
+
+if [ -n "$SECRET" ] && [ -z "$HTTP_AUTHORIZATION" ]; then
+    if ! grep -Fq "\"token:${SECRET}\"" "$tmp_body" 2>/dev/null; then
+        logger -t ariox "[WEB] [IP:$client_ip] [AUTH-FAILED] RPC access rejected" 2>/dev/null
+        printf "Status: 401 Unauthorized\r\n\r\n"
+        echo '{"error":{"code":-32000,"message":"Unauthorized"}}'
+        exit 0
+    fi
+fi
+
+printf "\r\n"
+
+RPC_URL="http://127.0.0.1:${RPC_PORT}/jsonrpc"
+if command -v curl >/dev/null 2>&1; then
+    resp=$(curl -s -w '\n%{http_code}' -H 'Content-Type: application/json' -X POST "$RPC_URL" --data-binary @"$tmp_body" 2>/dev/null)
+    status_line=$(printf '%s\n' "$resp" | tail -n 1)
+    body=$(printf '%s\n' "$resp" | sed '$d')
+    if [ "$status_line" = "401" ] || printf '%s' "$body" | grep -qi '"Unauthorized"'; then
+        logger -t ariox "[WEB] [IP:$client_ip] [AUTH-FAILED] RPC access rejected" 2>/dev/null
+    fi
+    printf '%s\n' "$body"
+elif command -v uclient-fetch >/dev/null 2>&1; then
+    body=$(uclient-fetch -q -O - --header='Content-Type: application/json' --post-data="$(cat "$tmp_body")" "$RPC_URL" 2>/dev/null)
+    if printf '%s' "$body" | grep -qi '"Unauthorized"'; then
+        logger -t ariox "[WEB] [IP:$client_ip] [AUTH-FAILED] RPC access rejected" 2>/dev/null
+    fi
+    printf '%s\n' "$body"
+elif command -v wget >/dev/null 2>&1; then
+    body=$(wget -q -O - --header='Content-Type: application/json' --post-data="$(cat "$tmp_body")" "$RPC_URL" 2>/dev/null)
+    if printf '%s' "$body" | grep -qi '"Unauthorized"'; then
+        logger -t ariox "[WEB] [IP:$client_ip] [AUTH-FAILED] RPC access rejected" 2>/dev/null
+    fi
+    printf '%s\n' "$body"
+else
+    echo '{"error":"no http client available"}'
 fi

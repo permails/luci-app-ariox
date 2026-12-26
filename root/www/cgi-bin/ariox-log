@@ -7,44 +7,98 @@
 # Dedicated Ariox Web & Aria2 Engine Log Endpoint
 
 printf "Content-Type: application/json; charset=UTF-8\r\n"
-printf "Access-Control-Allow-Origin: *\r\n\r\n"
 
 LOG_FILE="/var/log/aria2.log"
+SECRET=$(uci -q get aria2.main.rpc_secret 2>/dev/null)
+
+urldecode() {
+    local encoded
+    encoded=$(printf '%s' "$1" | sed 's/+/ /g; s/%\([0-9A-Fa-f][0-9A-Fa-f]\)/\\x\1/g')
+    printf '%b' "$encoded" 2>/dev/null || printf '%s' "$1"
+}
+
+extract_auth_token() {
+    local auth="$HTTP_AUTHORIZATION"
+    local scheme rest decoded
+    [ -z "$auth" ] && return 0
+    scheme=$(printf '%s' "$auth" | awk '{print tolower($1)}')
+    rest=$(printf '%s' "$auth" | sed -E 's/^[^[:space:]]+[[:space:]]+//')
+    case "$scheme" in
+        bearer)
+            printf '%s' "$rest"
+            ;;
+        basic)
+            if command -v base64 >/dev/null 2>&1; then
+                decoded=$(printf '%s' "$rest" | base64 -d 2>/dev/null)
+            elif command -v openssl >/dev/null 2>&1; then
+                decoded=$(printf '%s' "$rest" | openssl base64 -d -A 2>/dev/null)
+            fi
+            if [ -n "$decoded" ]; then
+                printf '%s' "${decoded#*:}"
+            fi
+            ;;
+    esac
+}
+
 action="read"
 filter=""
 lines="500"
 msg=""
+token=""
 
-# Read POST body only if CONTENT_LENGTH is set
+# Read POST body safely in POSIX /bin/sh
 if [ "$REQUEST_METHOD" = "POST" ] && [ -n "$CONTENT_LENGTH" ] && [ "$CONTENT_LENGTH" -gt 0 ] 2>/dev/null; then
-    read -r -n "$CONTENT_LENGTH" post_data 2>/dev/null || read -r post_data 2>/dev/null
-    QUERY_STRING="$post_data&$QUERY_STRING"
+    post_data=$(dd bs=1 count="$CONTENT_LENGTH" 2>/dev/null)
+    QUERY_STRING="${post_data}&${QUERY_STRING}"
 fi
 
 # Parse query string
-for param in $(echo "$QUERY_STRING" | tr '&' ' '); do
-    k=$(echo "${param%%=*}" | tr 'A-Z' 'a-z')
+OLD_IFS="$IFS"
+IFS='&'
+for param in $QUERY_STRING; do
+    [ -z "$param" ] && continue
+    k=$(printf '%s' "${param%%=*}" | tr 'A-Z' 'a-z')
     v="${param#*=}"
-    
+
     case "$k" in
-        action) action="$v" ;;
-        filter) filter="$v" ;;
-        lines)  lines="$v" ;;
-        msg)    msg="$v" ;;
+        action) action=$(urldecode "$v") ;;
+        filter) filter=$(urldecode "$v") ;;
+        lines)  lines=$(urldecode "$v") ;;
+        msg)    msg=$(urldecode "$v") ;;
     esac
 done
+IFS="$OLD_IFS"
 
-# Extract client remote IP
+if [ -n "$HTTP_AUTHORIZATION" ]; then
+    token=$(extract_auth_token)
+fi
+
+# Extract and sanitize client remote IP (allow only IPv4/IPv6 characters)
 client_ip="${HTTP_X_FORWARDED_FOR:-${HTTP_X_REAL_IP:-$REMOTE_ADDR}}"
-client_ip=$(echo "$client_ip" | awk -F',' '{print $1}' | tr -d ' \t\r\n')
-[ -z "$client_ip" ] && client_ip="127.0.0.1"
+client_ip=$(printf '%s' "$client_ip" | awk -F',' '{print $1}' | tr -cd '0-9a-fA-F.:')
+[ -z "$client_ip" ] && client_ip="unknown"
 
-# Action = lang
+json_escape() {
+    printf '%s' "$1" | sed 's/\\/\\\\/g; s/"/\\"/g' | tr -d '\r\n'
+}
+
+# Action = lang (non-sensitive system locale hint)
 if [ "$action" = "lang" ]; then
+    printf "\r\n"
     sys_lang=$(uci -q get luci.main.lang 2>/dev/null || echo "auto")
-    printf '{"success":true,"lang":"%s"}\n' "$sys_lang"
+    printf '{"success":true,"lang":"%s"}\n' "$(json_escape "$sys_lang")"
     exit 0
 fi
+
+# Enforce authentication on read, write, and clear
+if [ -n "$SECRET" ] && [ "$token" != "$SECRET" ]; then
+    logger -t ariox "[WEB] [IP:$client_ip] [AUTH-FAILED] Log API access rejected" 2>/dev/null
+    printf "Status: 401 Unauthorized\r\n\r\n"
+    echo '{"success":false,"error":"Unauthorized"}'
+    exit 0
+fi
+
+printf "\r\n"
 
 # Action = clear
 if [ "$action" = "clear" ]; then
@@ -55,27 +109,27 @@ fi
 
 # Action = write
 if [ "$action" = "write" ] && [ -n "$msg" ]; then
-    decoded=$(printf '%b' "${msg//%/\\x}" 2>/dev/null || echo "$msg")
-    
-    # Standardize security audit logs with client IP for brute-force defense (fail2ban/banip/firewall)
+    decoded="$msg"
+
+    # Standardize security audit logs with client IP for brute-force defense (secbox/fail2ban/banip)
     case "$decoded" in
         *"[AUTH-FAILED]"*)
-            if ! echo "$decoded" | grep -qi "from "; then
-                decoded=$(echo "$decoded" | sed "s/login rejected/login rejected from $client_ip/g")
+            if ! printf '%s' "$decoded" | grep -qi "from "; then
+                decoded=$(printf '%s' "$decoded" | sed "s/login rejected/login rejected from $client_ip/g")
             fi
             ;;
         *"[AUTH-SUCCESS]"*)
-            if ! echo "$decoded" | grep -qi "from "; then
-                decoded=$(echo "$decoded" | sed "s/logged in successfully/logged in successfully from $client_ip/g")
+            if ! printf '%s' "$decoded" | grep -qi "from "; then
+                decoded=$(printf '%s' "$decoded" | sed "s/logged in successfully/logged in successfully from $client_ip/g")
             fi
             ;;
         *"[AUTH-LOGOUT]"*)
-            if ! echo "$decoded" | grep -qi "from "; then
+            if ! printf '%s' "$decoded" | grep -qi "from "; then
                 decoded="$decoded from $client_ip"
             fi
             ;;
         *"[SECURITY-ALERT]"*)
-            if ! echo "$decoded" | grep -qi "from "; then
+            if ! printf '%s' "$decoded" | grep -qi "from "; then
                 decoded="$decoded from $client_ip"
             fi
             ;;
@@ -94,13 +148,14 @@ clean_lines=${clean_lines:-500}
 sys_lang=$(uci get luci.main.lang 2>/dev/null || echo "auto")
 
 if [ ! -f "$LOG_FILE" ]; then
-    printf '{"success":true,"system_lang":"%s","lines":[]}\n' "$sys_lang"
+    printf '{"success":true,"system_lang":"%s","lines":[]}\n' "$(json_escape "$sys_lang")"
     exit 0
 fi
 
 tail -n "$clean_lines" "$LOG_FILE" 2>/dev/null | awk -v sys_lang="$sys_lang" '
 BEGIN {
-    printf "{\"success\":true,\"system_lang\":\"%s\",\"lines\":[", sys_lang;
+    es = sys_lang; gsub(/\\/, "\\\\", es); gsub(/"/, "\\\"", es); gsub(/\r|\n/, "", es);
+    printf "{\"success\":true,\"system_lang\":\"%s\",\"lines\":[", es;
     first = 1;
 }
 {

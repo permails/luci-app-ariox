@@ -31,6 +31,7 @@
       navFiles: '下载文件',
       navSystem: '系统设置',
       navSettings: '全局设置',
+      settingsSubtitle: '修改参数后点击下方「保存 & 应用」即可生效',
       tabEngine: '基础引擎',
       tabSpeed: '速度限制',
       tabBT: 'BitTorrent',
@@ -125,8 +126,9 @@
       toastPauseAll: '⏸ 已暂停所有正在下载的任务',
       toastPauseEmpty: '当前没有正在运行的下载任务',
       toastPurgeAll: '🗑 已清空所有已完成和已停止的记录',
-      toastPurgeEmpty: '当前没有需要清理的已停止记录'
-,
+      toastPurgeEmpty: '当前没有需要清理的已停止记录',
+      toastDelFiles: '🗑 已删除任务并彻底清理磁盘文件',
+      toastDelRecord: '🗑 已从任务列表中移除',
 detailGid: '任务 GID',
       detailStatus: '运行状态',
       detailTotalSize: '文件大小',
@@ -180,6 +182,7 @@ detailGid: '任务 GID',
       navFiles: 'Download Files',
       navSystem: 'System',
       navSettings: 'Global Settings',
+      settingsSubtitle: 'Modify parameters and click "Save & Apply" below to apply changes',
       tabEngine: 'Engine',
       tabSpeed: 'Bandwidth',
       tabBT: 'BitTorrent',
@@ -266,6 +269,17 @@ detailGid: '任务 GID',
       taskWaiting: 'Waiting',
       taskError: 'Error',
       savedSuccess: '✓ Saved & Applied',
+      toastResumeAll: '▶ Resumed all paused tasks',
+      toastTaskStart: '▶ Task started',
+      toastTaskPause: '⏸ Task paused',
+      toastTaskDel: '🗑 Task removed',
+      toastResumeEmpty: 'No paused tasks to resume',
+      toastPauseAll: '⏸ Paused all active tasks',
+      toastPauseEmpty: 'No active tasks to pause',
+      toastPurgeAll: '🗑 Purged all completed and stopped records',
+      toastPurgeEmpty: 'No stopped records to purge',
+      toastDelFiles: '🗑 Task deleted and disk files removed',
+      toastDelRecord: '🗑 Task removed from list',
 detailGid: 'Task GID',
       detailStatus: 'Status',
       detailTotalSize: 'Total Size',
@@ -413,7 +427,6 @@ detailGid: 'Task GID',
   };
 
   // Check URL params for token (LuCI SSO Auto-Login)
-  var urlParams = new URLSearchParams(window.location.search);
   if (urlParams.get('token')) {
     state.token = urlParams.get('token');
     localStorage.setItem('ariox_token', state.token);
@@ -421,10 +434,63 @@ detailGid: 'Task GID',
     window.history.replaceState({}, document.title, cleanUrl);
   }
 
+  // --- Security & UI Helpers ---
+  function escapeHtml(str) {
+    return String(str == null ? '' : str)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
+  }
+
+  function authHeaders(extra) {
+    var headers = Object.assign({}, extra || {});
+    if (state.token) {
+      headers['Authorization'] = 'Bearer ' + state.token;
+    }
+    return headers;
+  }
+
+  var toastContainer = null;
+  var toastNode = null;
+  var toastTimer = null;
+  function showToast(msg, variant, delayMs) {
+    if (!toastContainer) {
+      toastContainer = document.getElementById('toast-container');
+      if (!toastContainer) {
+        toastContainer = document.createElement('div');
+        toastContainer.id = 'toast-container';
+        document.body.appendChild(toastContainer);
+      }
+    }
+    if (!toastNode || !toastNode.isConnected) {
+      toastNode = document.createElement('div');
+      toastNode.className = 'app-toast';
+      toastNode.setAttribute('role', 'status');
+      toastContainer.appendChild(toastNode);
+    }
+    if (toastTimer) {
+      clearTimeout(toastTimer);
+      toastTimer = null;
+    }
+    toastNode.className = 'app-toast' + (variant ? (' toast-' + variant) : '');
+    toastNode.textContent = String(msg || '');
+    var ms = (typeof delayMs === 'number') ? delayMs : 3000;
+    if (ms > 0) {
+      toastTimer = setTimeout(function () {
+        if (toastNode) toastNode.classList.add('toast-out');
+        toastTimer = null;
+      }, ms);
+    }
+  }
+
   // --- Standardized English [ARIOX-WEB] Log Sync Helper ---
   function writeBackendLog(msg) {
     var query = 'action=write&msg=' + encodeURIComponent(msg);
-    fetch('/cgi-bin/ariox-log?' + query).catch(function () {});
+    fetch('/cgi-bin/ariox-log?' + query, {
+      headers: authHeaders()
+    }).catch(function () {});
   }
 
   // --- DOM Elements ---
@@ -475,8 +541,6 @@ detailGid: 'Task GID',
     advTaskDrawer: document.getElementById('adv-task-drawer'),
     advTaskChevron: document.getElementById('adv-task-chevron'),
     btnSubmitTask: document.getElementById('btn-submit-task'),
-    modalDetail: document.getElementById('modal-detail'),
-    detailContent: document.getElementById('detail-content'),
     viewTasks: document.getElementById('view-tasks'),
     viewFiles: document.getElementById('view-files'),
     viewSettings: document.getElementById('view-settings'),
@@ -651,7 +715,7 @@ detailGid: 'Task GID',
     el.btnLoginLangToggle.addEventListener('click', toggleAppLanguage);
   }
 
-  // --- RPC Client ---
+  // --- RPC Client (strictly distinguishes 401 vs network/502 errors) ---
   function rpc(method, params) {
     var p = [];
     if (state.token) {
@@ -661,9 +725,9 @@ detailGid: 'Task GID',
       p = p.concat(params);
     }
 
-    return fetch('/jsonrpc', {
+    return fetch('/cgi-bin/jsonrpc', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: authHeaders({ 'Content-Type': 'application/json' }),
       body: JSON.stringify({
         jsonrpc: '2.0',
         id: 'ariox_' + Date.now(),
@@ -672,14 +736,30 @@ detailGid: 'Task GID',
       })
     })
     .then(function (res) {
+      if (res.status === 401) {
+        return { __unauthorized: true };
+      }
+      if (!res.ok) {
+        return { __networkError: true, status: res.status };
+      }
       return res.json().catch(function () {
-        throw new Error('HTTP ' + res.status);
+        return { __networkError: true, status: res.status };
       }).then(function (data) {
         if (data && data.error) {
-          throw new Error(data.error.message || 'Unauthorized');
+          var errMsg = String(data.error.message || '');
+          if (/unauthorized/i.test(errMsg) || data.error.code === -32000) {
+            return { __unauthorized: true, message: errMsg };
+          }
+          throw new Error(errMsg || 'RPC Error');
         }
         return data ? data.result : null;
       });
+    })
+    .catch(function (err) {
+      if (err && err.message && err.message !== 'Failed to fetch' && err.name !== 'TypeError') {
+        throw err;
+      }
+      return { __networkError: true, message: (err && err.message) || 'Network error' };
     });
   }
 
@@ -902,7 +982,9 @@ detailGid: 'Task GID',
 
   function fetchFileList(path) {
     var query = 'action=list&path=' + encodeURIComponent(path || '');
-    fetch('/cgi-bin/ariox-file?' + query)
+    fetch('/cgi-bin/ariox-file?' + query, {
+      headers: authHeaders()
+    })
       .then(function (res) {
         if (!res.ok) throw new Error('HTTP ' + res.status);
         return res.json();
@@ -952,19 +1034,21 @@ detailGid: 'Task GID',
       var encodedPath = encodeURIComponent(item.path);
       var encodedName = encodeURIComponent(item.name);
 
+      var safeName = escapeHtml(item.name);
+      var safeTime = escapeHtml(timeText);
       var nameClick = item.is_dir
         ? 'onclick="window.arioxFile.cd(\'' + encodedPath + '\')"'
         : '';
 
       return '<tr>' +
         '<td>' +
-          '<div class="file-row-name" ' + nameClick + ' title="' + item.name + '">' +
+          '<div class="file-row-name" ' + nameClick + ' title="' + safeName + '">' +
             icon +
-            '<span>' + item.name + '</span>' +
+            '<span>' + safeName + '</span>' +
           '</div>' +
         '</td>' +
         '<td style="font-family:var(--font-mono);font-size:12px">' + sizeText + '</td>' +
-        '<td style="color:var(--text-muted);font-family:var(--font-mono);font-size:12px">' + timeText + '</td>' +
+        '<td style="color:var(--text-muted);font-family:var(--font-mono);font-size:12px">' + safeTime + '</td>' +
         '<td style="text-align:right">' +
           '<div class="file-item-actions">' +
             '<button type="button" class="ibtn" onclick="window.arioxFile.openRename(\'' + encodedPath + '\', \'' + encodedName + '\')" title="Rename">' +
@@ -1003,7 +1087,7 @@ detailGid: 'Task GID',
       var name = decodeURIComponent(encodedName);
       if (confirm('Delete file/folder: "' + name + '"?')) {
         var query = 'action=delete&path=' + encodeURIComponent(path);
-        fetch('/cgi-bin/ariox-file?' + query)
+        fetch('/cgi-bin/ariox-file?' + query, { headers: authHeaders() })
           .then(function (res) { return res.json(); })
           .then(function (data) {
             if (data && data.success) {
@@ -1023,7 +1107,7 @@ detailGid: 'Task GID',
       var newName = (el.renameNewName && el.renameNewName.value.trim()) || '';
       if (!newName) return;
       var query = 'action=rename&path=' + encodeURIComponent(state.pendingRenamePath) + '&new_name=' + encodeURIComponent(newName);
-      fetch('/cgi-bin/ariox-file?' + query)
+      fetch('/cgi-bin/ariox-file?' + query, { headers: authHeaders() })
         .then(function (res) { return res.json(); })
         .then(function (data) {
           if (data && data.success) {
@@ -1043,7 +1127,7 @@ detailGid: 'Task GID',
       var folder = (el.mkdirName && el.mkdirName.value.trim()) || '';
       if (!folder) return;
       var query = 'action=mkdir&path=' + encodeURIComponent(state.currentFilePath) + '&name=' + encodeURIComponent(folder);
-      fetch('/cgi-bin/ariox-file?' + query)
+      fetch('/cgi-bin/ariox-file?' + query, { headers: authHeaders() })
         .then(function (res) { return res.json(); })
         .then(function (data) {
           if (data && data.success) {
@@ -1089,7 +1173,9 @@ detailGid: 'Task GID',
   // --- Fetch and Render Dedicated Ariox Log ---
   function fetchSyslog(isAuto) {
     var maxRows = (el.logMaxRows && parseInt(el.logMaxRows.value, 10)) || 500;
-    fetch('/cgi-bin/ariox-log?action=read&lines=' + maxRows)
+    fetch('/cgi-bin/ariox-log?action=read&lines=' + maxRows, {
+      headers: authHeaders()
+    })
       .then(function (res) {
         if (!res.ok) throw new Error('HTTP ' + res.status);
         return res.json();
@@ -1142,47 +1228,71 @@ detailGid: 'Task GID',
     }
   }
 
-  // --- Auth Check ---
-  function checkAuth(customToken, isUserAction) {
+  // --- Auth Check with transient network retry (prevents false logout on reload) ---
+  function checkAuth(customToken, isUserAction, retryIdx) {
     if (customToken !== undefined) {
       state.token = customToken;
     }
 
     var username = (el.loginUser && el.loginUser.value.trim()) || 'ariox';
     var dict = I18N[currentLang] || I18N['zh-CN'];
+    var attempt = retryIdx || 0;
+    var retryDelays = [600, 1000, 1500];
+
+    function showLoginScreen(errText) {
+      stopPolling();
+      el.appContainer.style.display = 'none';
+      el.headerStats.style.display = 'none';
+      el.headerActions.style.display = 'none';
+      el.loginScreen.style.display = 'flex';
+      if (errText && el.loginError) {
+        el.loginError.textContent = errText;
+        el.loginError.style.display = 'block';
+      }
+    }
 
     return rpc('getVersion')
       .then(function (res) {
+        if (res && res.__unauthorized) {
+          showLoginScreen(isUserAction ? dict.loginFailed : '');
+          return;
+        }
+        if (res && res.__networkError) {
+          if (state.token && !isUserAction && attempt < retryDelays.length) {
+            return new Promise(function (resolve) {
+              setTimeout(function () {
+                resolve(checkAuth(undefined, false, attempt + 1));
+              }, retryDelays[attempt]);
+            });
+          }
+          var unreachMsg = (currentLang === 'zh-CN')
+            ? '引擎正在启动或暂时无法连接，请稍后重试。'
+            : 'Engine is starting or temporarily unreachable. Please try again.';
+          showLoginScreen(unreachMsg);
+          return;
+        }
+
         if (el.loginError) el.loginError.style.display = 'none';
         el.loginScreen.style.display = 'none';
         el.appContainer.style.display = 'grid';
         el.headerStats.style.display = 'flex';
         el.headerActions.style.display = 'flex';
-        if (el.setVersion && res.version) {
+        if (el.setVersion && res && res.version) {
           el.setVersion.textContent = 'aria2 v' + res.version;
         }
 
         if (isUserAction) {
-          writeBackendLog('[AUTH-SUCCESS] User \'' + username + '\' logged in successfully (aria2 v' + (res.version || '1.37.0') + ')');
+          writeBackendLog('[AUTH-SUCCESS] User \'' + username + '\' logged in successfully (aria2 v' + ((res && res.version) || '1.37.0') + ')');
         }
 
         restoreCurrentRoute();
         startPolling();
       })
-      .catch(function (err) {
-        stopPolling();
-        el.appContainer.style.display = 'none';
-        el.headerStats.style.display = 'none';
-        el.headerActions.style.display = 'none';
-        el.loginScreen.style.display = 'flex';
-
-        if (isUserAction) {
-          writeBackendLog('[AUTH-FAILED] User \'' + username + '\' login rejected (Invalid password)');
-          if (el.loginError) {
-            el.loginError.textContent = dict.loginFailed;
-            el.loginError.style.display = 'block';
-          }
-        }
+      .catch(function () {
+        var unreachMsg = (currentLang === 'zh-CN')
+          ? '引擎正在启动或暂时无法连接，请稍后重试。'
+          : 'Engine is starting or temporarily unreachable. Please try again.';
+        showLoginScreen(unreachMsg);
       });
   }
 
@@ -1219,10 +1329,30 @@ detailGid: 'Task GID',
     ])
     .then(function (results) {
       state.isFetching = false;
+      var hasUnauth = results.some(function (r) {
+        return r && r.__unauthorized;
+      });
+      if (hasUnauth) {
+        stopPolling();
+        localStorage.removeItem('ariox_token');
+        state.token = '';
+        el.appContainer.style.display = 'none';
+        el.headerStats.style.display = 'none';
+        el.headerActions.style.display = 'none';
+        el.loginScreen.style.display = 'flex';
+        return;
+      }
+      var hasNetErr = results.some(function (r) {
+        return r && r.__networkError;
+      });
+      if (hasNetErr) {
+        scheduleNextPoll(3000);
+        return;
+      }
       var stats = results[0] || {};
-      var active = results[1] || [];
-      var waiting = results[2] || [];
-      var stopped = results[3] || [];
+      var active = Array.isArray(results[1]) ? results[1] : [];
+      var waiting = Array.isArray(results[2]) ? results[2] : [];
+      var stopped = Array.isArray(results[3]) ? results[3] : [];
 
       // Update global speeds
       if (el.globalDownSpeed) el.globalDownSpeed.textContent = formatSpeed(stats.downloadSpeed);
@@ -1447,8 +1577,8 @@ detailGid: 'Task GID',
 
           function doPurge() {
             filesToDel.forEach(function (filePath) {
-              var fileCgiUrl = '/cgi-bin/ariox-file?action=delete&path=' + encodeURIComponent(filePath) + (state.token ? '&token=' + encodeURIComponent(state.token) : '');
-              fetch(fileCgiUrl, { credentials: 'same-origin' }).catch(function(){});
+              var fileCgiUrl = '/cgi-bin/ariox-file?action=delete&path=' + encodeURIComponent(filePath);
+              fetch(fileCgiUrl, { credentials: 'same-origin', headers: authHeaders() }).catch(function(){});
             });
           }
 
@@ -1459,7 +1589,8 @@ detailGid: 'Task GID',
           setTimeout(doPurge, 1000);
         }
 
-        showToast(shouldDeleteFiles ? '🗑 已删除任务并彻底清理磁盘文件' : '🗑 已从任务列表中移除', 'success');
+        var dictDel = I18N[currentLang] || I18N['zh-CN'];
+        showToast(shouldDeleteFiles ? dictDel.toastDelFiles : dictDel.toastDelRecord, 'success');
       }).catch(function (e) {
         showToast(e.message || 'Delete error', 'error');
       });
@@ -1516,7 +1647,7 @@ detailGid: 'Task GID',
         etaText = '<span style="color:#64748b">' + dict.taskPaused + '</span>';
         progressClass = 'paused';
       } else if (isError) {
-        etaText = '<span style="color:#ef4444">' + dict.taskError + ': ' + (task.errorMessage || '') + '</span>';
+        etaText = '<span style="color:#ef4444">' + escapeHtml(dict.taskError) + ': ' + escapeHtml(task.errorMessage || '') + '</span>';
         progressClass = 'paused';
       } else if (isActive) {
         etaText = (speed > 0 && total > completed) ? ((dict.taskEtaPrefix || '剩余 ') + formatETA(total, completed, speed)) : (dict.taskDownloadingText || '下载中');
@@ -1565,7 +1696,7 @@ detailGid: 'Task GID',
         var dConns = detailObj.connections || task.connections || '0';
         var dDir = detailObj.dir || task.dir || '-';
         var dEta = (dSpeed > 0 && dTotal > dDone) ? formatETA(dTotal, dDone, dSpeed) : (dDone >= dTotal && dTotal > 0 ? (dict.detailCompletedStatus || '已完成') : '-');
-        var dError = detailObj.errorMessage ? ('<span style="color:#ef4444">' + detailObj.errorMessage + '</span>') : '';
+        var dError = detailObj.errorMessage ? ('<span style="color:#ef4444">' + escapeHtml(detailObj.errorMessage) + '</span>') : '';
 
         var filesList = detailObj.files || task.files || [];
         var urisList = (filesList.length > 0 && filesList[0].uris) ? filesList[0].uris : [];
@@ -1574,23 +1705,23 @@ detailGid: 'Task GID',
           '<table class="detail-spec-table">' +
             '<tbody>' +
               '<tr>' +
-                '<th style="width:110px;">' + (dict.detailGid || '任务 GID') + '</th><td><code>' + task.gid + '</code></td>' +
-                '<th style="width:110px;">' + (dict.detailStatus || '运行状态') + '</th><td>' + (detailObj.status || task.status) + (dError ? ' · ' + dError : '') + '</td>' +
+                '<th style="width:110px;">' + escapeHtml(dict.detailGid || 'Task GID') + '</th><td><code>' + escapeHtml(task.gid) + '</code></td>' +
+                '<th style="width:110px;">' + escapeHtml(dict.detailStatus || 'Status') + '</th><td>' + escapeHtml(detailObj.status || task.status) + (dError ? ' · ' + dError : '') + '</td>' +
               '</tr>' +
               '<tr>' +
-                '<th>' + (dict.detailTotalSize || '文件大小') + '</th><td>' + formatBytes(dTotal) + '</td>' +
-                '<th>' + (dict.detailProgress || '下载进度') + '</th><td>' + formatBytes(dDone) + ' (' + dPerc + '%)</td>' +
+                '<th>' + escapeHtml(dict.detailTotalSize || 'Total Size') + '</th><td>' + formatBytes(dTotal) + '</td>' +
+                '<th>' + escapeHtml(dict.detailProgress || 'Progress') + '</th><td>' + formatBytes(dDone) + ' (' + dPerc + '%)</td>' +
               '</tr>' +
               '<tr>' +
-                '<th>' + (dict.detailDownSpeed || '下载速度') + '</th><td><span class="speed-hl">' + formatSpeed(dSpeed) + '</span></td>' +
-                '<th>' + (dict.detailUpSpeed || '上传速度') + '</th><td><span class="up-hl">' + formatSpeed(dUpSpeed) + '</span></td>' +
+                '<th>' + escapeHtml(dict.detailDownSpeed || 'Download Speed') + '</th><td><span class="speed-hl">' + formatSpeed(dSpeed) + '</span></td>' +
+                '<th>' + escapeHtml(dict.detailUpSpeed || 'Upload Speed') + '</th><td><span class="up-hl">' + formatSpeed(dUpSpeed) + '</span></td>' +
               '</tr>' +
               '<tr>' +
-                '<th>' + (dict.detailPiecesConns || '分块与连接') + '</th><td>' + dPieces + ' ' + (dict.detailPiecesUnit || '块') + dPieceLen + ' · ' + dConns + ' ' + (dict.detailConnectionsUnit || '连接') + '</td>' +
-                '<th>' + (dict.detailEta || '剩余时间') + '</th><td>' + dEta + '</td>' +
+                '<th>' + escapeHtml(dict.detailPiecesConns || 'Pieces & Conns') + '</th><td>' + escapeHtml(dPieces) + ' ' + escapeHtml(dict.detailPiecesUnit || 'pieces') + escapeHtml(dPieceLen) + ' · ' + escapeHtml(dConns) + ' ' + escapeHtml(dict.detailConnectionsUnit || 'conns') + '</td>' +
+                '<th>' + escapeHtml(dict.detailEta || 'Remaining Time') + '</th><td>' + escapeHtml(dEta) + '</td>' +
               '</tr>' +
               '<tr>' +
-                '<th>' + (dict.detailSaveDir || '存储目录') + '</th><td colspan="3"><code>' + dDir + '</code></td>' +
+                '<th>' + escapeHtml(dict.detailSaveDir || 'Directory') + '</th><td colspan="3"><code>' + escapeHtml(dDir) + '</code></td>' +
               '</tr>' +
             '</tbody>' +
           '</table>';
@@ -1601,16 +1732,16 @@ detailGid: 'Task GID',
           filesList.forEach(function (f, i) {
             var fName = f.path ? f.path.split('/').pop() : (getTaskName(task) || 'File ' + (i + 1));
             var fPerc = f.length > 0 ? ((f.completedLength / f.length) * 100).toFixed(0) : 0;
-            drawerHtml += '<tr><td>' + (i + 1) + '</td><td style="word-break:break-all">' + fName + '</td><td style="text-align:right">' + formatBytes(f.length) + '</td><td style="text-align:right"><span class="mini-bar"><span class="mini-fill" style="width:' + fPerc + '%"></span></span> ' + fPerc + '%</td></tr>';
+            drawerHtml += '<tr><td>' + (i + 1) + '</td><td style="word-break:break-all">' + escapeHtml(fName) + '</td><td style="text-align:right">' + formatBytes(f.length) + '</td><td style="text-align:right"><span class="mini-bar"><span class="mini-fill" style="width:' + fPerc + '%"></span></span> ' + fPerc + '%</td></tr>';
           });
           drawerHtml += '</tbody></table></div>';
         }
 
         if (urisList.length > 0) {
-          drawerHtml += '<div class="detail-section" style="margin-top:12px;"><div class="detail-sec-title">' + (dict.detailPeersUris || '连接节点与网络源') + ' (' + urisList.length + ')</div><div class="uri-list">';
+          drawerHtml += '<div class="detail-section" style="margin-top:12px;"><div class="detail-sec-title">' + escapeHtml(dict.detailPeersUris || 'Peers & Sources') + ' (' + urisList.length + ')</div><div class="uri-list">';
           urisList.forEach(function (u) {
             var badgeClass = u.status === 'used' ? 'uri-badge used' : 'uri-badge';
-            drawerHtml += '<div class="uri-row"><span class="' + badgeClass + '">' + u.status + '</span><span class="uri-text">' + u.uri + '</span></div>';
+            drawerHtml += '<div class="uri-row"><span class="' + badgeClass + '">' + escapeHtml(u.status) + '</span><span class="uri-text">' + escapeHtml(u.uri) + '</span></div>';
           });
           drawerHtml += '</div></div>';
         }
@@ -1618,13 +1749,14 @@ detailGid: 'Task GID',
         drawerHtml += '</div>';
       }
 
-      return '<div class="task-item ' + (isExpanded ? 'is-expanded' : '') + '" data-gid="' + task.gid + '" onclick="window.ariox.toggleDetail(\'' + task.gid + '\')">' +
+      var safeTaskName = escapeHtml(name);
+      return '<div class="task-item ' + (isExpanded ? 'is-expanded' : '') + '" data-gid="' + escapeHtml(task.gid) + '" onclick="window.ariox.toggleDetail(\'' + escapeHtml(task.gid) + '\')">' +
         '<div class="task-row-top">' +
-          '<div class="task-identity" title="点击展开/收起详情">' +
+          '<div class="task-identity" title="Click to toggle details">' +
             '<div class="task-icon-box">' +
               (isBT ? '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/></svg>' : '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>') +
             '</div>' +
-            '<div class="task-title" title="' + name + '">' + name + '</div>' +
+            '<div class="task-title" title="' + safeTaskName + '">' + safeTaskName + '</div>' +
             '<svg class="task-chevron-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="6 9 12 15 18 9"/></svg>' +
           '</div>' +
           '<div class="task-item-actions" onclick="event.stopPropagation()">' + actionButtons + '</div>' +
@@ -1647,6 +1779,7 @@ detailGid: 'Task GID',
   function loadGlobalSettings() {
     rpc('getGlobalOption')
       .then(function (opts) {
+        if (!opts || opts.__unauthorized || opts.__networkError) return;
         state.cachedOptions = Object.assign({}, opts);
         Object.keys(SETTINGS_MAP).forEach(function (key) {
           var inputId = SETTINGS_MAP[key];
@@ -1841,7 +1974,7 @@ detailGid: 'Task GID',
   if (el.btnClearSyslog) {
     el.btnClearSyslog.addEventListener('click', function () {
       if (confirm('Clear Ariox engine log file?')) {
-        fetch('/cgi-bin/ariox-log?action=clear')
+        fetch('/cgi-bin/ariox-log?action=clear', { headers: authHeaders() })
           .then(function () {
             state.rawLogLines = [];
             renderSyslog(false);
@@ -1865,12 +1998,30 @@ detailGid: 'Task GID',
 
   if (el.btnCopySyslog) {
     el.btnCopySyslog.addEventListener('click', function () {
-      if (!el.syslogView || !el.syslogView.value) return alert('No log content');
-      navigator.clipboard.writeText(el.syslogView.value).then(function () {
-        alert('Copied to clipboard!');
-      }).catch(function () {
-        prompt('Log content:', el.syslogView.value);
-      });
+      var text = el.syslogView ? el.syslogView.value : '';
+      if (!text) return showToast(currentLang === 'zh-CN' ? '暂无日志内容' : 'No log content', 'info');
+      function fallbackCopy() {
+        var ta = document.createElement('textarea');
+        ta.value = text;
+        ta.style.position = 'fixed';
+        ta.style.opacity = '0';
+        document.body.appendChild(ta);
+        ta.select();
+        try {
+          document.execCommand('copy');
+          showToast(currentLang === 'zh-CN' ? '已复制到剪贴板' : 'Copied to clipboard', 'success');
+        } catch (e) {
+          showToast(currentLang === 'zh-CN' ? '复制失败' : 'Copy failed', 'error');
+        }
+        document.body.removeChild(ta);
+      }
+      if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+        navigator.clipboard.writeText(text).then(function () {
+          showToast(currentLang === 'zh-CN' ? '已复制到剪贴板' : 'Copied to clipboard', 'success');
+        }).catch(fallbackCopy);
+      } else {
+        fallbackCopy();
+      }
     });
   }
 
@@ -1918,6 +2069,12 @@ detailGid: 'Task GID',
 
     rpc('purgeDownloadResult').then(function () {
       writeBackendLog('[TASK-BATCH-PURGE] Purged all completed and stopped task records');
+      state.tasks.forEach(function (t) {
+        if (t.status === 'complete' || t.status === 'error' || t.status === 'removed') {
+          delete state.previousTaskStatus[t.gid];
+          delete state.taskDetails[t.gid];
+        }
+      });
       fetchData();
       showToast(dict.toastPurgeAll, 'success');
     }).catch(function (e) {
@@ -1964,7 +2121,7 @@ detailGid: 'Task GID',
     state.selectedFiles = Array.from(files);
     if (state.selectedFiles.length > 0) {
       el.torrentDropzone.innerHTML = '<div style="color:var(--luci-blue);font-weight:600">Selected ' + state.selectedFiles.length + ' file(s):</div><div style="font-size:11px;color:var(--text-muted)">' +
-        state.selectedFiles.map(function (f) { return f.name; }).join(', ') + '</div>';
+        state.selectedFiles.map(function (f) { return escapeHtml(f.name); }).join(', ') + '</div>';
     }
   }
 

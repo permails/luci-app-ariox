@@ -7,7 +7,6 @@
 # Dedicated Ariox Web File System Controller with Strict Security Hardening
 
 printf "Content-Type: application/json; charset=UTF-8\r\n"
-printf "Access-Control-Allow-Origin: *\r\n"
 
 LOG_FILE="/var/log/aria2.log"
 BASE_DIR=$(uci -q get aria2.main.dir 2>/dev/null)
@@ -15,42 +14,85 @@ BASE_DIR=$(uci -q get aria2.main.dir 2>/dev/null)
 
 SECRET=$(uci -q get aria2.main.rpc_secret 2>/dev/null)
 
+urldecode() {
+    local encoded
+    encoded=$(printf '%s' "$1" | sed 's/+/ /g; s/%\([0-9A-Fa-f][0-9A-Fa-f]\)/\\x\1/g')
+    printf '%b' "$encoded" 2>/dev/null || printf '%s' "$1"
+}
+
+get_client_ip() {
+    local ip
+    ip="${HTTP_X_FORWARDED_FOR:-${HTTP_X_REAL_IP:-$REMOTE_ADDR}}"
+    ip=$(printf '%s' "$ip" | awk -F',' '{print $1}' | tr -cd '0-9a-fA-F.:')
+    [ -z "$ip" ] && ip="unknown"
+    printf '%s' "$ip"
+}
+
+extract_auth_token() {
+    local auth="$HTTP_AUTHORIZATION"
+    local scheme rest decoded
+    [ -z "$auth" ] && return 0
+    scheme=$(printf '%s' "$auth" | awk '{print tolower($1)}')
+    rest=$(printf '%s' "$auth" | sed -E 's/^[^[:space:]]+[[:space:]]+//')
+    case "$scheme" in
+        bearer)
+            printf '%s' "$rest"
+            ;;
+        basic)
+            if command -v base64 >/dev/null 2>&1; then
+                decoded=$(printf '%s' "$rest" | base64 -d 2>/dev/null)
+            elif command -v openssl >/dev/null 2>&1; then
+                decoded=$(printf '%s' "$rest" | openssl base64 -d -A 2>/dev/null)
+            fi
+            if [ -n "$decoded" ]; then
+                printf '%s' "${decoded#*:}"
+            fi
+            ;;
+    esac
+}
+
 action="list"
 path=""
 new_name=""
 name=""
 token=""
 
-# Read POST body if available
+# Read POST body safely in POSIX /bin/sh
 if [ "$REQUEST_METHOD" = "POST" ] && [ -n "$CONTENT_LENGTH" ] && [ "$CONTENT_LENGTH" -gt 0 ] 2>/dev/null; then
-    read -r -n "$CONTENT_LENGTH" post_data 2>/dev/null || read -r post_data 2>/dev/null
-    QUERY_STRING="$post_data&$QUERY_STRING"
+    post_data=$(dd bs=1 count="$CONTENT_LENGTH" 2>/dev/null)
+    QUERY_STRING="${post_data}&${QUERY_STRING}"
 fi
 
 # Parse query string
-for param in $(echo "$QUERY_STRING" | tr '&' ' '); do
-    k=$(echo "${param%%=*}" | tr 'A-Z' 'a-z')
+OLD_IFS="$IFS"
+IFS='&'
+for param in $QUERY_STRING; do
+    [ -z "$param" ] && continue
+    k=$(printf '%s' "${param%%=*}" | tr 'A-Z' 'a-z')
     v="${param#*=}"
-    
+
     case "$k" in
-        action)   action="$v" ;;
-        path)     path=$(printf '%b' "${v//%/\\x}" 2>/dev/null || echo "$v") ;;
-        new_name) new_name=$(printf '%b' "${v//%/\\x}" 2>/dev/null || echo "$v") ;;
-        name)     name=$(printf '%b' "${v//%/\\x}" 2>/dev/null || echo "$v") ;;
-        token)    token=$(printf '%b' "${v//%/\\x}" 2>/dev/null || echo "$v") ;;
+        action)   action=$(urldecode "$v") ;;
+        path)     path=$(urldecode "$v") ;;
+        new_name) new_name=$(urldecode "$v") ;;
+        name)     name=$(urldecode "$v") ;;
     esac
 done
+IFS="$OLD_IFS"
 
-# Extract Authorization Header Bearer token if not in query
-if [ -z "$token" ] && [ -n "$HTTP_AUTHORIZATION" ]; then
-    token=$(echo "$HTTP_AUTHORIZATION" | sed -E 's/^[Bb]earer[[:space:]]+//')
+# Extract Authorization Header Bearer/Basic token
+if [ -n "$HTTP_AUTHORIZATION" ]; then
+    token=$(extract_auth_token)
 fi
+
+client_ip=$(get_client_ip)
 
 # 1. Security Check: Token Authentication
 if [ -n "$SECRET" ]; then
     if [ "$token" != "$SECRET" ]; then
         now=$(date '+%Y-%m-%d %H:%M:%S')
-        printf "%s [ARIOX-WEB] [SECURITY-ALERT] Unauthorized file API request rejected from %s\n" "$now" "${REMOTE_ADDR:-unknown}" >> "$LOG_FILE" 2>/dev/null
+        printf "%s [ARIOX-WEB] [SECURITY-ALERT] Unauthorized file API request rejected from %s\n" "$now" "$client_ip" >> "$LOG_FILE" 2>/dev/null
+        logger -t ariox "[WEB] [IP:$client_ip] [AUTH-FAILED] File API access rejected" 2>/dev/null
         printf "Status: 401 Unauthorized\r\n\r\n"
         echo '{"success":false,"error":"Unauthorized: Invalid or missing token"}'
         exit 0
@@ -59,14 +101,32 @@ fi
 
 printf "\r\n"
 
-# 2. Security Check: Path Traversal Sanitization
+# 2. Security Check: Path Traversal & Symlink Sanitization
 clean_path="${path:-$BASE_DIR}"
 # Remove all .. relative traversal patterns
-clean_path=$(echo "$clean_path" | sed -E 's/\.\.+//g; s/\/+/\//g')
+clean_path=$(printf '%s' "$clean_path" | sed -E 's/\.\.+//g; s/\/+/\//g')
 
+resolve_real_path() {
+    local p="$1"
+    if [ -e "$p" ]; then
+        readlink -f "$p" 2>/dev/null || printf '%s' "$p"
+    else
+        local parent base real_parent
+        parent=$(dirname "$p")
+        base=$(basename "$p")
+        if [ -d "$parent" ]; then
+            real_parent=$(readlink -f "$parent" 2>/dev/null || printf '%s' "$parent")
+            printf '%s/%s' "${real_parent%/}" "$base"
+        else
+            printf '%s' "$p"
+        fi
+    fi
+}
+
+real_target=$(resolve_real_path "$clean_path")
 # Ensure target stays strictly inside /mnt, /media, /data, /tmp/aria2
-case "$clean_path" in
-    /mnt/*|/media/*|/data/*|/tmp/aria2/*) target_path="$clean_path" ;;
+case "$real_target" in
+    /mnt/*|/media/*|/data/*|/tmp/aria2/*) target_path="$real_target" ;;
     *) target_path="$BASE_DIR" ;;
 esac
 
@@ -146,7 +206,9 @@ fi
 # Output JSON file list using ls and awk
 ls -la --time-style='+%Y-%m-%d %H:%M:%S' "$target_path" 2>/dev/null | awk -v base_dir="$BASE_DIR" -v cur_path="$target_path" '
 BEGIN {
-    printf "{\"success\":true,\"base_dir\":\"%s\",\"current_path\":\"%s\",\"files\":[", base_dir, cur_path;
+    eb = base_dir; gsub(/\\/, "\\\\", eb); gsub(/"/, "\\\"", eb);
+    ec = cur_path; gsub(/\\/, "\\\\", ec); gsub(/"/, "\\\"", ec);
+    printf "{\"success\":true,\"base_dir\":\"%s\",\"current_path\":\"%s\",\"files\":[", eb, ec;
     first = 1;
 }
 NR > 3 {
